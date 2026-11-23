@@ -19,6 +19,8 @@ class LerClienteExternoControlador {
         ? req.query.atendimento
         : undefined
       const frequencia = req.query.frequencia ? req.query.frequencia : undefined
+      const status = req.query.status ? String(req.query.status) : undefined
+      const incluirInativos = req.query.incluirInativos === 'true'
 
       if (id && isNaN(id)) {
         throw new AppError(
@@ -86,6 +88,8 @@ class LerClienteExternoControlador {
         vendedor: vendedor,
         atendimento: atendimento,
         frequencia: frequencia,
+        status: status,
+        incluirInativos: incluirInativos,
       }
 
       const servico = new LerClienteExternoServico()
@@ -93,7 +97,7 @@ class LerClienteExternoControlador {
 
       return res.status(HTTP_STATUS_CODES.OK).json(resultado)
     } catch (error) {
-      next()
+      next(error)
     }
   }
 }

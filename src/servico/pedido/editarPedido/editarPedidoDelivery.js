@@ -5,15 +5,20 @@ import prismaCliente from '../../../prisma/index.js'
 class EditarPedidoDelivery {
   async executar(uuid, formaPagamentoId, dados) {
     try {
-      // validando a existencia de forma de pagamento
-      const validarFormaPagamento =
-        await prismaCliente.formaPagamento.findFirst({
-          where: {
-            id: formaPagamentoId,
-          },
-        })
+      const idForma = Number(formaPagamentoId)
+      if (isNaN(idForma)) {
+        throw new AppError(
+          'Forma de pagamento inválida',
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'FORMA_PAGAMENTO_INVALIDA'
+        )
+      }
 
-      if (!validarFormaPagamento) {
+      const formaExistente = await prismaCliente.formaPagamento.findUnique({
+        where: { id: idForma },
+      })
+
+      if (!formaExistente) {
         throw new AppError(
           'Forma de pagamento não encontrada',
           HTTP_STATUS_CODES.NOT_FOUND,
@@ -21,69 +26,94 @@ class EditarPedidoDelivery {
         )
       }
 
-      // buscando o pedido e validando
-      const validarStatusPedido = await prismaCliente.pedidoDelivery.findFirst({
-        where: {
-          uuid: uuid,
-        },
-      })
+      return await prismaCliente.$transaction(async (prisma) => {
+        // 1. Lock pessimista no pedido delivery (FOR UPDATE)
+        const [pedidoLock] = await prisma.$queryRaw`
+          SELECT id, status 
+          FROM "PedidoDelivery"
+          WHERE uuid = ${uuid}
+          FOR UPDATE
+        `
 
-      if (!validarStatusPedido) {
-        throw new AppError(
-          'Pedido delivery não encontrado.',
-          HTTP_STATUS_CODES.NOT_FOUND,
-          'EDITAR_PEDIDO_NOT_FOUND'
-        )
-      }
+        if (!pedidoLock) {
+          throw new AppError(
+            'Pedido delivery não encontrado',
+            HTTP_STATUS_CODES.NOT_FOUND,
+            'EDITAR_PEDIDO_NOT_FOUND'
+          )
+        }
 
-      // Alterando dados e forma de pagamento se dados existir
-      if (dados && dados.length > 0) {
-        // calculando total de cada item
-        const itensFormatados = dados.map((item) => {
-          const valorTotal = Number(item.quantidade) * Number(item.valorUnit)
+        const statusPedido = String(pedidoLock.status || '').toLowerCase()
+        if (
+          statusPedido === 'cancelado' ||
+          statusPedido === 'entregue' ||
+          statusPedido === 'finalizado'
+        ) {
+          throw new AppError(
+            `Não é possível editar um pedido delivery com status ${statusPedido}`,
+            HTTP_STATUS_CODES.BAD_REQUEST,
+            'PEDIDO_STATUS_INVALIDO'
+          )
+        }
 
-          // retornando o objeto apenas alterando o valorTotal
-          return {
-            produtoId: item.produtoId,
-            quantidade: Number(item.quantidade),
-            valorUnit: Number(item.valorUnit),
-            valorTotal,
-          }
-        })
+        // 2. Se houver novos itens informados, recalcula e atualiza
+        if (dados && dados.length > 0) {
+          const itensFormatados = dados.map((item) => {
+            const qtd = Number(item.quantidade)
+            const vlr = Number(item.valorUnit)
+            return {
+              produtoId: Number(item.produtoId),
+              quantidade: qtd,
+              valorUnit: vlr,
+              valorTotal: qtd * vlr,
+            }
+          })
 
-        // recalculando total
-        const total = itensFormatados.reduce((acc, item) => {
-          return acc + item.valorTotal
-        }, 0)
+          const total = itensFormatados.reduce(
+            (acc, item) => acc + item.valorTotal,
+            0
+          )
 
-        // atualizando
-        const resultado = await prismaCliente.pedidoDelivery.update({
-          where: {
-            uuid: uuid,
-          },
-          data: {
-            total: total,
-            formaPagamentoId: formaPagamentoId,
-            itens: {
-              deleteMany: {},
-              createMany: {
-                data: itensFormatados,
+          return await prisma.pedidoDelivery.update({
+            where: { uuid: uuid },
+            data: {
+              total: Number(total.toFixed(2)),
+              formaPagamentoId: idForma,
+              itens: {
+                deleteMany: {},
+                createMany: {
+                  data: itensFormatados,
+                },
               },
             },
+            include: {
+              itens: {
+                include: {
+                  produto: true,
+                },
+              },
+              formaPagamento: true,
+              cliente: true,
+            },
+          })
+        }
+
+        // 3. Alterando apenas forma de pagamento
+        return await prisma.pedidoDelivery.update({
+          where: { uuid: uuid },
+          data: {
+            formaPagamentoId: idForma,
+          },
+          include: {
+            itens: {
+              include: {
+                produto: true,
+              },
+            },
+            formaPagamento: true,
+            cliente: true,
           },
         })
-
-        return resultado
-      }
-
-      // alterando apenas forma de pagamento sem dados.
-      await prismaCliente.pedidoDelivery.update({
-        where: {
-          uuid: uuid,
-        },
-        data: {
-          formaPagamentoId: formaPagamentoId,
-        },
       })
     } catch (error) {
       console.log(error)

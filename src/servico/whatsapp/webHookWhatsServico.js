@@ -11,10 +11,34 @@ class ProcessarMensagemWhatsAppServico {
       const info = payload.data?.Info || payload.data?.key
       if (!info) return
 
-      // Ignora mensagens do próprio bot, grupos e canais
-      if (info.IsFromMe || info.fromMe) return
-      if (info.IsGroup || info.isGroup) return
-      if (info.Chat?.endsWith('@newsletter') || info.remoteJid?.endsWith('@newsletter')) return
+      // Ignora mensagens do próprio bot (cobrindo todas as variações de payloads do Evolution API / Evolution Go)
+      const ehMensagemPropria =
+        Boolean(info.IsFromMe) ||
+        Boolean(info.isFromMe) ||
+        Boolean(info.FromMe) ||
+        Boolean(info.fromMe) ||
+        Boolean(payload.data?.key?.fromMe) ||
+        Boolean(payload.data?.key?.FromMe) ||
+        Boolean(payload.data?.Info?.FromMe) ||
+        Boolean(payload.data?.Info?.IsFromMe) ||
+        Boolean(payload.data?.fromMe) ||
+        Boolean(payload.data?.FromMe)
+
+      if (ehMensagemPropria) return
+
+      // Ignora grupos
+      const ehGrupo =
+        Boolean(info.IsGroup) ||
+        Boolean(info.isGroup) ||
+        Boolean(info.Group) ||
+        Boolean(payload.data?.key?.remoteJid?.endsWith('@g.us')) ||
+        Boolean(payload.data?.Info?.Chat?.endsWith('@g.us'))
+
+      if (ehGrupo) return
+
+      // Ignora newsletters e canais
+      const chatJid = String(info.Chat || payload.data?.key?.remoteJid || '')
+      if (chatJid.endsWith('@newsletter') || chatJid.endsWith('@broadcast')) return
 
       // Extrai texto da mensagem
       const mensagem =

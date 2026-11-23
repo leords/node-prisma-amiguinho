@@ -16,19 +16,6 @@ class EditarPagamentoServico {
       )
     }
 
-    const pagamentoExistente = await prismaCliente.pagamento.findUnique({
-      where: { id: pagamentoId },
-      include: { pendencia: true },
-    })
-
-    if (!pagamentoExistente) {
-      throw new AppError(
-        ERRO_MSG_PAGAMENTO.NAO_ENCONTRADO,
-        HTTP_STATUS_CODES.NOT_FOUND,
-        'PAGAMENTO_NOT_FOUND'
-      )
-    }
-
     const dadosAtualizacao = {}
 
     if (valor !== undefined) {
@@ -72,6 +59,39 @@ class EditarPagamentoServico {
     }
 
     const resultado = await prismaCliente.$transaction(async (prisma) => {
+      // 1. Lock pessimista no pagamento
+      const [pagamentoLock] = await prisma.$queryRaw`
+        SELECT id, "pendenciaId", status, valor
+        FROM pagamentos
+        WHERE id = ${pagamentoId}
+        FOR UPDATE
+      `
+
+      if (!pagamentoLock) {
+        throw new AppError(
+          ERRO_MSG_PAGAMENTO.NAO_ENCONTRADO,
+          HTTP_STATUS_CODES.NOT_FOUND,
+          'PAGAMENTO_NOT_FOUND'
+        )
+      }
+
+      // 2. Lock pessimista na pendência pai
+      const [pendenciaLock] = await prisma.$queryRaw`
+        SELECT id, valor, status
+        FROM pendencias
+        WHERE id = ${pagamentoLock.pendenciaId}
+        FOR UPDATE
+      `
+
+      if (!pendenciaLock) {
+        throw new AppError(
+          'Pendência vinculada não encontrada',
+          HTTP_STATUS_CODES.NOT_FOUND,
+          'PENDENCIA_NOT_FOUND'
+        )
+      }
+
+      // 3. Atualiza o pagamento
       const pagamentoAtualizado = await prisma.pagamento.update({
         where: { id: pagamentoId },
         data: dadosAtualizacao,
@@ -83,16 +103,16 @@ class EditarPagamentoServico {
         },
       })
 
-      // Recalcula o saldo da pendência após a edição do pagamento
+      // 4. Recalcula o saldo da pendência após a edição
       const pagamentosAtivos = await prisma.pagamento.findMany({
         where: {
-          pendenciaId: pagamentoExistente.pendenciaId,
+          pendenciaId: pagamentoLock.pendenciaId,
           status: { not: 'cancelado' },
         },
       })
 
-      const totalPago = pagamentosAtivos.reduce((acc, p) => acc + p.valor, 0)
-      const pendenciaValorTotal = pagamentoExistente.pendencia.valor
+      const totalPago = pagamentosAtivos.reduce((acc, p) => acc + Number(p.valor || 0), 0)
+      const pendenciaValorTotal = Number(pendenciaLock.valor || 0)
 
       let statusPendencia = 'aberta'
       if (totalPago >= pendenciaValorTotal - 0.001) {
@@ -102,7 +122,7 @@ class EditarPagamentoServico {
       }
 
       const pendenciaAtualizada = await prisma.pendencia.update({
-        where: { id: pagamentoExistente.pendenciaId },
+        where: { id: pagamentoLock.pendenciaId },
         data: {
           valorPago: Number(totalPago.toFixed(2)),
           status: statusPendencia,

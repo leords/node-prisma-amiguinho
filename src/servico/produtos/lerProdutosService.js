@@ -19,9 +19,24 @@ class LerProdutosservico {
       condicoes.segmento = filtros.segmento.toUpperCase()
     }
 
+    // Regra de Soft Delete:
+    // Por padrão, lista apenas os ativos.
+    // Se incluirInativos=true ou status=todos, lista todos.
+    // Se status for especificado (ex: inativo), filtra especificamente por ele.
+    if (filtros.incluirInativos || (filtros.status && filtros.status.toLowerCase() === 'todos')) {
+      // Não restringe por status
+    } else if (filtros.status) {
+      condicoes.status = filtros.status.toLowerCase()
+    } else {
+      condicoes.status = 'ativo'
+    }
+
     try {
       const produtos = await prismaCliente.produto.findMany({
         where: condicoes,
+        orderBy: {
+          id: 'asc',
+        },
       })
 
       if (!produtos) {

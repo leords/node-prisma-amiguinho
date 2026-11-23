@@ -47,7 +47,7 @@ class BuscarDiferencasFechamentoControlador {
           'SETOR_BAD_REQUEST'
         )
       }
-      const opcoesSetor = ['delivery', 'externo', 'balcao']
+      const opcoesSetor = ['delivery', 'externo', 'balcao', 'carga']
       if (!opcoesSetor.includes(setor)) {
         throw new AppError(
           'Setor inválido',

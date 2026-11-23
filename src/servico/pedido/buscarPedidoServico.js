@@ -15,7 +15,12 @@ class BuscarPedidoServico {
     // Campos comuns aos três models.
     const queryBase = {}
 
-    if (vendedor) queryBase.vendedor = vendedor.trim()
+    if (vendedor) {
+      queryBase.vendedor = {
+        equals: vendedor.trim(),
+        mode: 'insensitive',
+      }
+    }
     if (usuarioId) queryBase.usuarioId = usuarioId
     if (dataInicio && dataFim) {
       queryBase.data = {
@@ -43,6 +48,12 @@ class BuscarPedidoServico {
     if (formaPagamentoId) queryExterno.formaPagamentoId = formaPagamentoId
     if (semCarga) {
       queryExterno.cargaId = null
+      // Pedidos sem carga disponíveis não podem estar cancelados nem devolvidos
+      if (status === 'pendente' || !status) {
+        queryExterno.status = {
+          notIn: ['cancelado', 'devolvido'],
+        }
+      }
     }
     if (cliente) {
       queryExterno.cliente = {
@@ -108,7 +119,11 @@ class BuscarPedidoServico {
         return await prismaCliente.pedidoBalcao.findMany({
           where: queryBalcao,
           include: {
-            itens: true,
+            itens: {
+              include: {
+                produto: true,
+              },
+            },
             pagamentos: {
               include: {
                 formaPagamento: true,
@@ -156,7 +171,11 @@ class BuscarPedidoServico {
           prismaCliente.pedidoBalcao.findMany({
             where: queryBalcao,
             include: {
-              itens: true,
+              itens: {
+                include: {
+                  produto: true,
+                },
+              },
               pagamentos: {
                 include: {
                   formaPagamento: true,

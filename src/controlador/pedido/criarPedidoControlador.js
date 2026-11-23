@@ -180,6 +180,7 @@ class CriarPedidoControlador {
           usuarioId: Number(usuarioId),
           itens: itensValidados,
           pagamentos: pagamentos,
+          status: req.body.dados?.status,
         }
 
         const servico = new CriarPedidoServico()

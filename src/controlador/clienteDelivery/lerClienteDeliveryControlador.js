@@ -10,44 +10,51 @@ class LerClienteDeliveryControlador {
   async tratar(req, res, next) {
     const id = req.query.id ? Number(req.query.id) : undefined
     const nome = req.query.nome ? req.query.nome : undefined
+    const telefone = req.query.telefone ? String(req.query.telefone).trim() : undefined
     const cidade = req.query.cidade ? req.query.cidade : undefined
     const bairro = req.query.bairro ? req.query.bairro : undefined
+    const status = req.query.status ? String(req.query.status).trim() : undefined
+    const incluirInativos =
+      req.query.incluirInativos === 'true' || req.query.incluirInativos === true
 
     try {
       if (id && isNaN(id)) {
         throw new AppError(
-          'ID é obrigatório e deve ser um número',
-          HTTP_STATUS_CODES.NOT_FOUND,
+          ERRO_MSG_CLIENTE_DELIVERY.TIPO_ID,
+          HTTP_STATUS_CODES.BAD_REQUEST,
           'ID_NOT_FOUND'
         )
       }
       if (nome && typeof nome !== 'string') {
         throw new AppError(
-          'Nome é obrigatório e deve ser uma string',
-          HTTP_STATUS_CODES.NOT_FOUND,
+          ERRO_MSG_CLIENTE_DELIVERY.TIPO_NOME,
+          HTTP_STATUS_CODES.BAD_REQUEST,
           'NOME_NOT_FOUND'
         )
       }
       if (cidade && typeof cidade !== 'string') {
         throw new AppError(
-          'cidade é obrigatório e deve ser uma string',
-          HTTP_STATUS_CODES.NOT_FOUND,
+          ERRO_MSG_CLIENTE_DELIVERY.TIPO_CIDADE,
+          HTTP_STATUS_CODES.BAD_REQUEST,
           'CIDADE_NOT_FOUND'
         )
       }
       if (bairro && typeof bairro !== 'string') {
         throw new AppError(
-          'Bairro é obrigatório e deve ser uma string',
-          HTTP_STATUS_CODES.NOT_FOUND,
+          ERRO_MSG_CLIENTE_DELIVERY.TIPO_BAIRRO,
+          HTTP_STATUS_CODES.BAD_REQUEST,
           'BAIRRO_NOT_FOUND'
         )
       }
 
       const filtros = {
-        id: id,
-        nome: nome,
-        cidade: cidade,
-        bairro: bairro,
+        id,
+        nome,
+        telefone,
+        cidade,
+        bairro,
+        status,
+        incluirInativos,
       }
 
       const servico = new LerClienteDeliveryServico()

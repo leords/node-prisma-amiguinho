@@ -17,47 +17,51 @@ class DevolverPedidoExternoServico {
     }
 
     const isNumero = !isNaN(Number(identificador))
-    const where = isNumero
-      ? { id: Number(identificador) }
-      : { uuid: String(identificador) }
+    const idWhere = isNumero ? Number(identificador) : null
+    const uuidWhere = !isNumero ? String(identificador) : null
 
-    const pedido = await prismaCliente.pedidoExterno.findFirst({
-      where,
-      include: {
-        itens: true,
-        pendencias: true,
-      },
-    })
+    return await prismaCliente.$transaction(async (tx) => {
+      // 1. Lock pessimista no pedido externo (FOR UPDATE) para serializar devoluções concorrentes
+      const [pedidoLock] = isNumero
+        ? await tx.$queryRaw`
+            SELECT id, status FROM "PedidoExterno"
+            WHERE id = ${idWhere}
+            FOR UPDATE
+          `
+        : await tx.$queryRaw`
+            SELECT id, status FROM "PedidoExterno"
+            WHERE uuid = ${uuidWhere}
+            FOR UPDATE
+          `
 
-    if (!pedido) {
-      throw new AppError(
-        ERRO_MSG_PEDIDOS.NAO_ENCONTRADO,
-        HTTP_STATUS_CODES.NOT_FOUND,
-        'PEDIDO_NOT_FOUND'
-      )
-    }
+      if (!pedidoLock) {
+        throw new AppError(
+          ERRO_MSG_PEDIDOS.NAO_ENCONTRADO,
+          HTTP_STATUS_CODES.NOT_FOUND,
+          'PEDIDO_NOT_FOUND'
+        )
+      }
 
-    const statusAtual = String(pedido.status || '').toLowerCase()
-    if (statusAtual === 'devolvido') {
-      throw new AppError(
-        ERRO_MSG_PEDIDOS.JA_DEVOLVIDO,
-        HTTP_STATUS_CODES.BAD_REQUEST,
-        'PEDIDO_JA_DEVOLVIDO'
-      )
-    }
+      const statusAtual = String(pedidoLock.status || '').toLowerCase()
+      if (statusAtual === 'devolvido') {
+        throw new AppError(
+          ERRO_MSG_PEDIDOS.JA_DEVOLVIDO,
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'PEDIDO_JA_DEVOLVIDO'
+        )
+      }
 
-    if (statusAtual === 'cancelado') {
-      throw new AppError(
-        ERRO_MSG_PEDIDOS.JA_CANCELADO,
-        HTTP_STATUS_CODES.BAD_REQUEST,
-        'PEDIDO_JA_CANCELADO'
-      )
-    }
+      if (statusAtual === 'cancelado') {
+        throw new AppError(
+          ERRO_MSG_PEDIDOS.JA_CANCELADO,
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'PEDIDO_JA_CANCELADO'
+        )
+      }
 
-    const resultado = await prismaCliente.$transaction(async (tx) => {
-      // 1. Atualiza o status do pedido para 'devolvido'
+      // 2. Atualiza o status do pedido para 'devolvido'
       const pedidoAtualizado = await tx.pedidoExterno.update({
-        where: { id: pedido.id },
+        where: { id: pedidoLock.id },
         data: {
           status: 'devolvido',
         },
@@ -72,27 +76,23 @@ class DevolverPedidoExternoServico {
         },
       })
 
-      // 2. Realiza o estorno de estoque dos produtos do pedido
+      // 3. Realiza o estorno de estoque dos produtos do pedido
       const estornoServico = new estornoEstoqueServico()
-      await estornoServico.executar(pedido.id, tx, 'externo')
+      await estornoServico.executar(pedidoLock.id, tx, 'externo')
 
-      // 3. Se houver pendências financeiras vinculadas (ex: VALE), cancela para não cobrar
-      if (pedido.pendencias && pedido.pendencias.length > 0) {
-        await tx.pendencia.updateMany({
-          where: {
-            pedidoId: pedido.id,
-            status: { not: 'cancelada' },
-          },
-          data: {
-            status: 'cancelada',
-          },
-        })
-      }
+      // 4. Se houver pendências financeiras vinculadas (ex: VALE), cancela para não cobrar
+      await tx.pendencia.updateMany({
+        where: {
+          pedidoId: pedidoLock.id,
+          status: { not: 'cancelada' },
+        },
+        data: {
+          status: 'cancelada',
+        },
+      })
 
       return pedidoAtualizado
     })
-
-    return resultado
   }
 }
 

@@ -44,12 +44,18 @@ class ListarPagamentoServico {
     if (dataInicio || dataFim) {
       where.data = {}
       if (dataInicio) {
-        const inicio = new Date(dataInicio)
+        const inicioStr = String(dataInicio).includes('T')
+          ? String(dataInicio)
+          : `${dataInicio}T00:00:00`
+        const inicio = new Date(inicioStr)
         inicio.setHours(0, 0, 0, 0)
         where.data.gte = inicio
       }
       if (dataFim) {
-        const fim = new Date(dataFim)
+        const fimStr = String(dataFim).includes('T')
+          ? String(dataFim)
+          : `${dataFim}T23:59:59.999`
+        const fim = new Date(fimStr)
         fim.setHours(23, 59, 59, 999)
         where.data.lte = fim
       }

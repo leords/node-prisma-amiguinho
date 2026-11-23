@@ -1,16 +1,17 @@
 import { HTTP_STATUS_CODES } from '../../../config/httpStatusCodes.js'
 import { AppError } from '../../../error/appError.js'
-import prismaCliente from '../../../prisma/index.js'
 
 class SaidaEstoqueExterno {
   async executar(pedidoId, prisma) {
-    const pedido = await prisma.pedidoExterno.findUnique({
-      where: { id: pedidoId },
-      include: { itens: true },
-    })
+    // 1. Bloqueia o pedido externo com lock pessimista (FOR UPDATE)
+    const [pedidoLock] = await prisma.$queryRaw`
+      SELECT id, status, "usuarioId", tipo 
+      FROM "PedidoExterno"
+      WHERE id = ${pedidoId}
+      FOR UPDATE
+    `
 
-    // valida existencia do pedido
-    if (!pedido) {
+    if (!pedidoLock) {
       throw new AppError(
         'Pedido não encontrado',
         HTTP_STATUS_CODES.NOT_FOUND,
@@ -18,61 +19,89 @@ class SaidaEstoqueExterno {
       )
     }
 
-    // valida se o mesmo ja foi carregado
-    if (pedido.status === 'finalizado') {
+    // Verifica se a saída de estoque para este pedido já foi processada anteriormente
+    const saidaExistente = await prisma.estoque.findFirst({
+      where: {
+        origemId: pedidoId,
+        origem: pedidoLock.tipo || 'externo',
+        tipo: 'SAIDA',
+      },
+    })
+
+    if (saidaExistente || pedidoLock.status === 'finalizado' || pedidoLock.status === 'carregado') {
       throw new AppError(
         'Pedido já processado',
-        HTTP_STATUS_CODES.NOT_FOUND,
-        'PEDIDO_NOT_FOUND'
+        HTTP_STATUS_CODES.BAD_REQUEST,
+        'PEDIDO_JA_PROCESSADO'
       )
     }
 
-    for (const item of pedido.itens) {
-      // buscando o produto pelo id
-      //const produto = await prisma.produto.findUnique({
-      //    where: { id: item.produtoId }
-      //})
+    const itens = await prisma.itemPedidoExterno.findMany({
+      where: { pedidoId: pedidoId },
+    })
 
-      // -- ESTOQUE ESTÁ SENDO VALIDADO NO APLICATIVO.
+    // 2. Ordena os itens por produtoId ascendente para prevenir deadlocks
+    const itensOrdenados = [...itens].sort((a, b) => a.produtoId - b.produtoId)
 
-      // Verifica quantidade em estoque.
-      // if (produto.estoque < item.quantidade) {
-      //     throw new AppError(
-      //         `Estoque insuficiente do produto: ${produto.nome}`,
-      //         HTTP_STATUS_CODES.NOT_FOUND,
-      //         "QUANTIDADE_NOT_FOUND"
-      //     )
-      // }
+    for (const item of itensOrdenados) {
+      // 3. Bloqueia a linha do produto no banco com FOR UPDATE
+      const [produto] = await prisma.$queryRaw`
+        SELECT id, nome, estoque 
+        FROM produtos
+        WHERE id = ${item.produtoId}
+        FOR UPDATE
+      `
 
-      if (pedido.status === 'pendente') {
-        // Criando a movimentação
-        await prisma.estoque.create({
-          data: {
-            produtoId: item.produtoId,
-            tipo: 'SAIDA',
-            quantidade: -item.quantidade,
-            origem: pedido.tipo, /// passando o setor de vendas
-            origemId: pedido.id,
-            usuarioId: pedido.usuarioId,
-          },
-        })
-
-        // Atualização do estoque
-        await prisma.produto.update({
-          where: { id: item.produtoId },
-          data: {
-            estoque: {
-              decrement: item.quantidade,
-            },
-          },
-        })
+      if (!produto) {
+        throw new AppError(
+          `Produto não encontrado: ${item.produtoId}`,
+          HTTP_STATUS_CODES.NOT_FOUND,
+          'PRODUTO_NOT_FOUND'
+        )
       }
+
+      const qtdPedida = Number(item.quantidade)
+
+      if (Number(produto.estoque) < qtdPedida) {
+        throw new AppError(
+          `Estoque insuficiente do produto: ${produto.nome}. Disponível: ${produto.estoque}, Solicitado: ${qtdPedida}`,
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'QUANTIDADE_NOT_FOUND'
+        )
+      }
+
+      // 4. Débito atômico no estoque do produto garantindo não negatividade
+      const linhasAfetadas = await prisma.$executeRaw`
+        UPDATE produtos
+        SET estoque = estoque - ${qtdPedida}
+        WHERE id = ${item.produtoId} AND estoque >= ${qtdPedida}
+      `
+
+      if (linhasAfetadas === 0) {
+        throw new AppError(
+          `Estoque insuficiente do produto: ${produto.nome}`,
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'QUANTIDADE_NOT_FOUND'
+        )
+      }
+
+      // 5. Registra movimentação de saída
+      await prisma.estoque.create({
+        data: {
+          produtoId: item.produtoId,
+          tipo: 'SAIDA',
+          quantidade: -qtdPedida,
+          origem: pedidoLock.tipo || 'externo',
+          origemId: pedidoId,
+          usuarioId: pedidoLock.usuarioId,
+        },
+      })
     }
 
-    // atualiza status
+    // 6. Assegura que o status do pedido seja 'pendente' (só passa a 'carregado' ao ser vinculado a uma Carga)
     return await prisma.pedidoExterno.update({
       where: { id: pedidoId },
-      data: { status: 'carregado' },
+      data: { status: 'pendente' },
     })
   }
 }

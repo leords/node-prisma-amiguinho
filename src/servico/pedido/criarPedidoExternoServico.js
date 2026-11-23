@@ -55,6 +55,7 @@ class criarPedidoExternoServico {
                         data: {
                             uuid: pedido.uuid,
                             tipo: 'externo',
+                            status: 'pendente',
                             clienteId: Number(pedido.clienteId),
                             formaPagamentoId: Number(pedido.formaPagamentoId),
                             vendedor: pedido.vendedor,

@@ -38,7 +38,7 @@ class TicketMedioServico {
       }
 
       if (setor === 'balcao') {
-        query.status = 'carregado'
+        query.status = 'finalizado'
         const [avgResultado, quantidadePedidos] = await Promise.all([
           prismaCliente.pedidoBalcao.aggregate({
             where: query,

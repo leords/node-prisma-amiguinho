@@ -19,7 +19,9 @@ import { finalizarPedidoDeliveryControlador } from '../controlador/pedido/finali
 import { EditarPedidoBalcaoControlador } from '../controlador/pedido/editarPedidoBalcaoControlador.js'
 import { criarpedidoExternoControlador } from '../controlador/pedido/criarPedidoExternoControlador.js'
 import { DevolverPedidoExternoControlador } from '../controlador/pedido/devolverPedidoExternoControlador.js'
+import { EntregarPedidoExternoControlador } from '../controlador/pedido/entregarPedidoExternoControlador.js'
 import { RelatorioDevolucoesExternoControlador } from '../controlador/pedido/relatorioDevolucoesExternoControlador.js'
+import { StatusPedidoControlador } from '../controlador/pedido/statusPedidoControlador.js'
 
 const rotas = Router()
 
@@ -144,10 +146,22 @@ rotas.patch(
   new DevolverPedidoExternoControlador().tratar
 )
 
+rotas.patch(
+  '/pedidos/externo/:id/entregar',
+  autenticadorMiddleware,
+  new EntregarPedidoExternoControlador().tratar
+)
+
 rotas.get(
   '/pedidos/externo/relatorio-devolucoes',
   autenticadorMiddleware,
   new RelatorioDevolucoesExternoControlador().tratar
+)
+
+rotas.get(
+  '/status-pedido/:setor/:uuid',
+  autenticadorMiddleware,
+  new StatusPedidoControlador().tratar
 )
 
 export { rotas as pedidoRotas }

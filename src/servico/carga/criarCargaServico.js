@@ -145,15 +145,24 @@ class CriarCargaServico {
       })
 
       // Vincula todos os pedidos à carga recém-criada e atualiza status para 'carregado'
-      await prisma.pedidoExterno.updateMany({
+      const pedidosAtualizados = await prisma.pedidoExterno.updateMany({
         where: {
           id: { in: idsFormatados },
+          cargaId: null, // Condição atômica essencial anti-race condition
         },
         data: {
           cargaId: carga.id,
           status: 'carregado',
         },
       })
+
+      if (pedidosAtualizados.count !== idsFormatados.length) {
+        throw new AppError(
+          'Um ou mais pedidos já foram alocados em outra carga ou não estão mais disponíveis',
+          HTTP_STATUS_CODES.CONFLICT,
+          'PEDIDO_JA_EM_CARGA'
+        )
+      }
 
       return await prisma.carga.findUnique({
         where: { id: carga.id },

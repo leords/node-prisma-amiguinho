@@ -11,6 +11,9 @@ export const RelatorioMixProdutosBalcao = async (vendedor, dataInicio, dataFim) 
                   gte: dataInicio,
                   lte: dataFim,
                 },
+                status: {
+                    notIn: ['cancelado', 'orcamento'],
+                },
               },
               include: {
                 itens: {

@@ -42,6 +42,22 @@ class CriarPendenciaServico {
           'PEDIDO_NOT_FOUND'
         )
       }
+
+      // Impede duplicação acidental de pendência para o mesmo pedido
+      const pendenciaExistente = await prismaCliente.pendencia.findFirst({
+        where: {
+          pedidoId: idPedido,
+          status: { not: 'cancelada' },
+        },
+      })
+
+      if (pendenciaExistente) {
+        throw new AppError(
+          'Já existe uma pendência ativa para este pedido',
+          HTTP_STATUS_CODES.CONFLICT,
+          'PENDENCIA_JA_EXISTE'
+        )
+      }
     }
 
     const dataVencimento = new Date()

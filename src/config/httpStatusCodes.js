@@ -62,9 +62,14 @@ export const ERRO_MSG_CLIENTE_DELIVERY = {
   TIPO_CIDADE: 'Cidade deve ser do tipo texto',
   TIPO_BAIRRO: 'Bairro deve ser do tipo texto',
   NAO_ENCONTRADO: 'Nenhum cliente delivery encontrado',
+  CAMPO_NOME_OBRIGATORIO: 'Nome do cliente é obrigatório',
+  STATUS_INVALIDO: 'Status deve ser ativo ou inativo',
 }
 export const SUCESSO_MSG_CLIENTE_DELIVERY = {
   SINCRONIZACAO: 'Sincronização de clientes delivery realizada com sucesso',
+  CRIADO: 'Cliente delivery cadastrado com sucesso',
+  ATUALIZADO: 'Cliente delivery atualizado com sucesso',
+  STATUS_ATUALIZADO: 'Status do cliente delivery atualizado com sucesso',
 }
 
 // Modelo cliente Externo !!!
@@ -79,9 +84,14 @@ export const ERRO_MSG_CLIENTE_EXTERNO = {
   TIPO_ATENDIMENTO: 'Atendimento deve ser do tipo texto',
   TIPO_FREQUENCIA: 'Frequencia deve ser do tipo texto',
   NAO_ENCONTRADO: 'Nenhum cliente externo encontrado',
+  CAMPO_NOME_OBRIGATORIO: 'Nome do cliente é obrigatório',
+  STATUS_INVALIDO: 'Status deve ser ativo ou inativo',
 }
 export const SUCESSO_MSG_CLIENTE_EXTERNO = {
   SINCRONIZACAO: 'Sincronização de clientes externo realizada com sucesso',
+  CRIADO: 'Cliente externo cadastrado com sucesso',
+  ATUALIZADO: 'Cliente externo atualizado com sucesso',
+  STATUS_ATUALIZADO: 'Status do cliente externo atualizado com sucesso',
 }
 
 // Modelo produtos !!!
@@ -92,9 +102,14 @@ export const ERRO_MSG_PRODUTO = {
   TIPO_FORNECEDOR: 'Fornecedor deve ser do tipo texto',
   TIPO_SEGMENTO: 'Segmento deve ser do tipo texto',
   NAO_ENCONTRADO: 'Nenhum produto encontrado',
+  CAMPO_NOME_OBRIGATORIO: 'Nome do produto é obrigatório',
+  STATUS_INVALIDO: 'Status deve ser ativo ou inativo',
 }
 export const SUCESSO_MSG_PRODUTO = {
   SINCRONIZACAO: 'Sincronização de produtos realizada com sucesso',
+  CRIADO: 'Produto criado com sucesso',
+  ATUALIZADO: 'Produto atualizado com sucesso',
+  STATUS_ATUALIZADO: 'Status do produto atualizado com sucesso',
 }
 
 // Modelo formas de pagamento !!!
@@ -104,9 +119,14 @@ export const ERRO_MSG_FORMA = {
   TIPO_ID: 'ID deve ser do tipo número',
   TIPO_STATUS: 'Status deve ser ATIVO ou INATIVO',
   TIPO_SOLICITANTE: 'Solicitante deve ser Balcão ou Geral',
+  CAMPO_NOME_OBRIGATORIO: 'Nome da forma de pagamento é obrigatório',
+  CAMPO_TIPO_OBRIGATORIO: 'Tipo da forma de pagamento é obrigatório',
 }
 export const SUCESSO_MSG_FORMA = {
   SINCRONIZACAO: 'Sincronização de forma de pagamentos realizada com sucesso',
+  CRIADO: 'Forma de pagamento cadastrada com sucesso!',
+  ATUALIZADO: 'Forma de pagamento atualizada com sucesso!',
+  STATUS_ATUALIZADO: 'Status da forma de pagamento alterado com sucesso!',
 }
 
 // Modelo nivel de acesso !!!
@@ -131,11 +151,13 @@ export const ERRO_MSG_PEDIDOS = {
   VENDEDOR_BALCAO: 'Vendedor invalido. Use b1, b2 ou b3',
   JA_DEVOLVIDO: 'Este pedido já está marcado como devolvido',
   JA_CANCELADO: 'Este pedido já está cancelado',
+  JA_ENTREGUE: 'Este pedido já está marcado como entregue',
   DATA_OBRIGATORIA: 'Data inicial e data final são obrigatórias para o relatório',
 }
 export const SUCESSO_MSG_PEDIDOS = {
   CRIADO: 'Pedido criado com sucesso',
   DEVOLVIDO: 'Pedido devolvido e estoque estornado com sucesso',
+  ENTREGUE: 'Pedido marcado como entregue com sucesso',
   RELATORIO_DEVOLUCOES: 'Relatório de devoluções gerado com sucesso',
 }
 
@@ -248,3 +270,18 @@ export const SUCESSO_MSG_DESCONTO = {
   METRICAS: 'Métricas de desconto calculadas com sucesso',
   LISTADO: 'Relatório de pedidos com desconto listado com sucesso',
 }
+
+// Modelo Pagamento Boleto !!!
+export const ERRO_MSG_BOLETO = {
+  NAO_ENCONTRADO: 'Pagamento de boleto não encontrado',
+  JA_PAGO: 'Este boleto já foi baixado como pago',
+  JA_CANCELADO: 'Este boleto está cancelado',
+  TIPO_ID: 'ID deve ser do tipo número',
+  STATUS_INVALIDO: 'Status inválido. Use pendente, pago ou cancelado',
+}
+export const SUCESSO_MSG_BOLETO = {
+  LISTADO: 'Boletos listados com sucesso',
+  BAIXADO: 'Baixa do boleto confirmada com sucesso',
+  CANCELADO: 'Boleto cancelado com sucesso',
+}
+

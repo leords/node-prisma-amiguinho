@@ -10,7 +10,14 @@ class LerClienteDeliveryServico {
       condicoes.id = Number(filtros.id)
     }
     if (filtros.nome) {
-      condicoes.nome = filtros.nome.toUpperCase()
+      condicoes.nome = {
+        contains: filtros.nome.toUpperCase(),
+      }
+    }
+    if (filtros.telefone) {
+      condicoes.telefone = {
+        contains: filtros.telefone,
+      }
     }
     if (filtros.cidade) {
       condicoes.cidade = filtros.cidade.toUpperCase()
@@ -18,9 +25,28 @@ class LerClienteDeliveryServico {
     if (filtros.bairro) {
       condicoes.bairro = filtros.bairro.toUpperCase()
     }
+
+    // Regra de Soft Delete:
+    // Por padrão, lista apenas os ativos.
+    // Se incluirInativos=true ou status=todos, lista todos.
+    // Se status for especificado (ex: inativo), filtra especificamente por ele.
+    if (
+      filtros.incluirInativos ||
+      (filtros.status && filtros.status.toLowerCase() === 'todos')
+    ) {
+      // Não restringe por status
+    } else if (filtros.status) {
+      condicoes.status = filtros.status.toLowerCase()
+    } else {
+      condicoes.status = 'ativo'
+    }
+
     try {
       const clientes = await prismaCliente.clienteDelivery.findMany({
         where: condicoes,
+        orderBy: {
+          id: 'asc',
+        },
       })
 
       if (!clientes) {

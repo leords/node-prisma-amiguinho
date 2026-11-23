@@ -36,6 +36,17 @@ class LerClienteExternoServico {
     if (filtros.frequencia) {
       condicoes.frequencia = filtros.frequencia.toUpperCase()
     }
+
+    if (
+      filtros.incluirInativos ||
+      (filtros.status && filtros.status.toLowerCase() === 'todos')
+    ) {
+      // Não restringe por status
+    } else if (filtros.status) {
+      condicoes.status = filtros.status.toLowerCase()
+    } else {
+      condicoes.status = 'ativo'
+    }
     try {
       const clientes = await prismaCliente.clienteExterno.findMany({
         where: condicoes,

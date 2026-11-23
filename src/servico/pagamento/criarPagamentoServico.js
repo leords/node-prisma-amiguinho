@@ -26,26 +26,6 @@ class CriarPagamentoServico {
       )
     }
 
-    const pendencia = await prismaCliente.pendencia.findUnique({
-      where: { id: idPendencia },
-    })
-
-    if (!pendencia) {
-      throw new AppError(
-        'Pendência não encontrada',
-        HTTP_STATUS_CODES.NOT_FOUND,
-        'PENDENCIA_NOT_FOUND'
-      )
-    }
-
-    if (pendencia.status === 'cancelada') {
-      throw new AppError(
-        'Não é possível lançar pagamento em uma pendência cancelada',
-        HTTP_STATUS_CODES.BAD_REQUEST,
-        'PENDENCIA_CANCELADA'
-      )
-    }
-
     if (formaPagamentoId) {
       const forma = await prismaCliente.formaPagamento.findUnique({
         where: { id: Number(formaPagamentoId) },
@@ -59,12 +39,35 @@ class CriarPagamentoServico {
       }
     }
 
-    // Regra: se lançado por EXTERNO (vendedor na rota) -> 'coletado'
-    // Se lançado por ADMIN ou outro nível de escritório -> 'baixado'
-    const statusPagamento =
-      nivelAcesso === 'EXTERNO' ? 'coletado' : 'baixado'
-
     const resultado = await prismaCliente.$transaction(async (prisma) => {
+      // 1. Lock pessimista na Pendência (FOR UPDATE) para serializar pagamentos concorrentes
+      const [pendenciaLock] = await prisma.$queryRaw`
+        SELECT id, valor, "valorPago", status 
+        FROM pendencias
+        WHERE id = ${idPendencia}
+        FOR UPDATE
+      `
+
+      if (!pendenciaLock) {
+        throw new AppError(
+          'Pendência não encontrada',
+          HTTP_STATUS_CODES.NOT_FOUND,
+          'PENDENCIA_NOT_FOUND'
+        )
+      }
+
+      if (pendenciaLock.status === 'cancelada') {
+        throw new AppError(
+          'Não é possível lançar pagamento em uma pendência cancelada',
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'PENDENCIA_CANCELADA'
+        )
+      }
+
+      // Regra OBRIGATÓRIA: Todo pagamento criado inicia com status 'coletado'
+      const statusPagamento = 'coletado'
+
+      // 2. Cria o pagamento
       const pagamento = await prisma.pagamento.create({
         data: {
           pendenciaId: idPendencia,
@@ -82,7 +85,7 @@ class CriarPagamentoServico {
         },
       })
 
-      // Busca todos os pagamentos não cancelados para recalcular o valor pago total
+      // 3. Busca todos os pagamentos não cancelados para recalcular o valor pago total
       const pagamentosAtivos = await prisma.pagamento.findMany({
         where: {
           pendenciaId: idPendencia,
@@ -90,15 +93,17 @@ class CriarPagamentoServico {
         },
       })
 
-      const totalPago = pagamentosAtivos.reduce((acc, p) => acc + p.valor, 0)
+      const totalPago = pagamentosAtivos.reduce((acc, p) => acc + Number(p.valor || 0), 0)
+      const valorTotalPendencia = Number(pendenciaLock.valor || 0)
 
       let statusPendencia = 'aberta'
-      if (totalPago >= pendencia.valor - 0.001) {
+      if (totalPago >= valorTotalPendencia - 0.001) {
         statusPendencia = 'fechada'
       } else if (totalPago > 0) {
         statusPendencia = 'parcial'
       }
 
+      // 4. Atualiza a pendência
       const pendenciaAtualizada = await prisma.pendencia.update({
         where: { id: idPendencia },
         data: {

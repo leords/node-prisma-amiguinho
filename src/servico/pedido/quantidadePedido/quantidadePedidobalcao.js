@@ -11,6 +11,9 @@ export const QuantidadePedidoBalcao = async(vendedor, dataInicio, dataFim) => {
               gte: dataInicio,
               lte: dataFim,
             },
+            status: {
+              notIn: ['cancelado', 'orcamento'],
+            },
           },
           _count: {
             id: true,

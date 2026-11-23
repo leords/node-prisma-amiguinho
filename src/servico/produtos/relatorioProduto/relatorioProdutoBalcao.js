@@ -11,7 +11,10 @@ export const RelatorioProdutoBalcao = async (inicio, fim, vendedor, produtoId) =
                                 data: {
                                     gte: inicio,
                                     lte: fim
-                                }
+                                },
+                                status: {
+                                    notIn: ['cancelado', 'orcamento'],
+                                },
                             }
                         },
                         _sum: {
@@ -34,7 +37,10 @@ export const RelatorioProdutoBalcao = async (inicio, fim, vendedor, produtoId) =
                                 data: {
                                     gte: inicio,
                                     lte: fim
-                                }
+                                },
+                                status: {
+                                    notIn: ['cancelado', 'orcamento'],
+                                },
                             }
                         },
                     })

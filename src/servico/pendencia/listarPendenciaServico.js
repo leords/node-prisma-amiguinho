@@ -1,12 +1,23 @@
 import prismaCliente from '../../prisma/index.js'
 
 class ListarPendenciaServico {
-  async executar({ status, clienteId, diasVencida, pedidoId } = {}) {
+  async executar({
+    status,
+    clienteId,
+    diasVencida,
+    pedidoId,
+    vendedor,
+    atendimento,
+  } = {}) {
     const where = {}
 
     if (status) {
-      const statusFormatado = String(status).trim().toLowerCase();
-      if (statusFormatado === 'aberta' || statusFormatado === 'ativas' || statusFormatado === 'pendente') {
+      const statusFormatado = String(status).trim().toLowerCase()
+      if (
+        statusFormatado === 'aberta' ||
+        statusFormatado === 'ativas' ||
+        statusFormatado === 'pendente'
+      ) {
         where.status = { in: ['aberta', 'parcial'] }
       } else if (statusFormatado === 'somente_abertas') {
         where.status = { equals: 'aberta', mode: 'insensitive' }
@@ -37,6 +48,24 @@ class ListarPendenciaServico {
         where.dataVencimento = {
           lte: dataLimite,
         }
+      }
+    }
+
+    if (vendedor || atendimento) {
+      where.cliente = {
+        ...(where.cliente || {}),
+        ...(vendedor && {
+          vendedor: {
+            contains: String(vendedor).trim(),
+            mode: 'insensitive',
+          },
+        }),
+        ...(atendimento && {
+          atendimento: {
+            contains: String(atendimento).trim(),
+            mode: 'insensitive',
+          },
+        }),
       }
     }
 

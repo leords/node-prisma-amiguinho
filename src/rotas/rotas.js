@@ -25,6 +25,7 @@ import { cargaRotas } from './cargaRotas.js'
 import { pendenciaRotas } from './pendenciaRotas.js'
 import { pagamentoRotas } from './pagamentoRotas.js'
 import { descontoRotas } from './descontoRotas.js'
+import { pagamentoBoletoRotas } from './pagamentoBoletoRotas.js'
 
 const rotas = Router()
 
@@ -54,6 +55,7 @@ rotas.use(cargaRotas)
 rotas.use(pendenciaRotas)
 rotas.use(pagamentoRotas)
 rotas.use(descontoRotas)
+rotas.use(pagamentoBoletoRotas)
 
 export { rotas }
 

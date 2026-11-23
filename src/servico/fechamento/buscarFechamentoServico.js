@@ -2,25 +2,35 @@ import prismaCliente from '../../prisma/index.js'
 
 class BuscarFechamentoServico {
   async executar(vendedor, setor, data) {
-    // transformando a data em string e pegando apenas a data
-    const dia = new Date().toISOString().split('T')[0]
-
-    console.log('req dados: ', setor, vendedor, data)
-
     try {
-      const resultado = await prismaCliente.fechamento.findFirst({
+      if (vendedor) {
+        const resultado = await prismaCliente.fechamento.findFirst({
+          where: {
+            vendedor,
+            setor,
+            dia: data,
+          },
+        })
+
+        if (!resultado) {
+          return null
+        }
+
+        return resultado
+      }
+
+      // Quando vendedor não for informado, retorna todos os fechamentos do setor na data
+      const resultados = await prismaCliente.fechamento.findMany({
         where: {
-          vendedor,
           setor,
           dia: data,
         },
+        orderBy: {
+          vendedor: 'asc',
+        },
       })
 
-      if (!resultado) {
-        return null
-      }
-
-      return resultado
+      return resultados
     } catch (error) {
       console.log(error)
       throw error

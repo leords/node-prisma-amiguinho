@@ -3,13 +3,15 @@ import { AppError } from '../../../error/appError.js'
 
 class SaidaEstoqueBalcao {
   async executar(pedidoId, prisma) {
-    const pedido = await prisma.pedidoBalcao.findUnique({
-      where: { id: pedidoId },
-      include: { itens: true },
-    })
+    // 1. Bloqueia o pedido com lock pessimista (FOR UPDATE) para serializar requisições concorrentes
+    const [pedidoLock] = await prisma.$queryRaw`
+      SELECT id, status, "usuarioId", tipo 
+      FROM "PedidoBalcao"
+      WHERE id = ${pedidoId}
+      FOR UPDATE
+    `
 
-    // valida existencia do pedido
-    if (!pedido) {
+    if (!pedidoLock) {
       throw new AppError(
         'Pedido não encontrado',
         HTTP_STATUS_CODES.NOT_FOUND,
@@ -17,29 +19,30 @@ class SaidaEstoqueBalcao {
       )
     }
 
-    // valida se o mesmo ja foi carregado
-    if (pedido.status === 'finalizado') {
+    if (pedidoLock.status === 'finalizado') {
       throw new AppError(
         'Pedido já processado',
-        HTTP_STATUS_CODES.NOT_FOUND,
-        'PEDIDO_NOT_FOUND'
+        HTTP_STATUS_CODES.BAD_REQUEST,
+        'PEDIDO_JA_PROCESSADO'
       )
     }
 
-    // busca todos os produtos de uma vez
-    const produtos = await prisma.produto.findMany({
-      where: {
-        id: {
-          in: pedido.itens.map((item) => item.produtoId),
-        },
-      },
+    const itens = await prisma.itemPedidoBalcao.findMany({
+      where: { pedidoId: pedidoId },
     })
 
-    for (const item of pedido.itens) {
-      // busca produto em memória
-      const produto = produtos.find((p) => p.id === item.produtoId)
+    // 2. Ordena os itens por produtoId ascendente para prevenir deadlocks no Postgres
+    const itensOrdenados = [...itens].sort((a, b) => a.produtoId - b.produtoId)
 
-      // valida existencia do produto
+    for (const item of itensOrdenados) {
+      // 3. Bloqueia a linha do produto no banco com FOR UPDATE
+      const [produto] = await prisma.$queryRaw`
+        SELECT id, nome, estoque, quantidade 
+        FROM produtos
+        WHERE id = ${item.produtoId}
+        FOR UPDATE
+      `
+
       if (!produto) {
         throw new AppError(
           `Produto não encontrado: ${item.produtoId}`,
@@ -48,8 +51,8 @@ class SaidaEstoqueBalcao {
         )
       }
 
-      // valida quantidade por embalagem
-      if (!produto.quantidade || produto.quantidade <= 0) {
+      const qtdEmbalagem = Number(produto.quantidade)
+      if (!qtdEmbalagem || qtdEmbalagem <= 0) {
         throw new AppError(
           `Quantidade por embalagem inválida do produto: ${produto.nome}`,
           HTTP_STATUS_CODES.BAD_REQUEST,
@@ -57,11 +60,10 @@ class SaidaEstoqueBalcao {
         )
       }
 
-      // transformando UND em caixa
-      const quantidadeTransformada = item.quantidade / produto.quantidade
+      // Transformando UND em caixa
+      const quantidadeTransformada = item.quantidade / qtdEmbalagem
 
-      // verifica quantidade em estoque
-      if (produto.estoque < quantidadeTransformada) {
+      if (Number(produto.estoque) < quantidadeTransformada) {
         throw new AppError(
           `Estoque insuficiente do produto: ${produto.nome}`,
           HTTP_STATUS_CODES.BAD_REQUEST,
@@ -69,34 +71,35 @@ class SaidaEstoqueBalcao {
         )
       }
 
-      // cria movimentação
+      // 4. Débito atômico condicional no Postgres garantindo estoque não negativo
+      const linhasAfetadas = await prisma.$executeRaw`
+        UPDATE produtos
+        SET estoque = estoque - ${quantidadeTransformada}
+        WHERE id = ${item.produtoId} AND estoque >= ${quantidadeTransformada}
+      `
+
+      if (linhasAfetadas === 0) {
+        throw new AppError(
+          `Estoque insuficiente do produto: ${produto.nome}`,
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'QUANTIDADE_NOT_FOUND'
+        )
+      }
+
+      // 5. Registra a movimentação no histórico de estoque
       await prisma.estoque.create({
         data: {
-          produto: {
-            connect: { id: item.produtoId },
-          },
+          produtoId: item.produtoId,
           tipo: 'SAIDA',
           quantidade: -quantidadeTransformada,
-          origem: pedido.tipo,
-          origemId: pedido.id,
-          usuario: {
-            connect: { id: pedido.usuarioId },
-          },
-        },
-      })
-
-      // atualiza estoque do produto
-      await prisma.produto.update({
-        where: { id: item.produtoId },
-        data: {
-          estoque: {
-            decrement: quantidadeTransformada,
-          },
+          origem: pedidoLock.tipo || 'balcao',
+          origemId: pedidoId,
+          usuarioId: pedidoLock.usuarioId,
         },
       })
     }
 
-    // atualiza status do pedido
+    // 6. Atualiza o status do pedido para finalizado
     return await prisma.pedidoBalcao.update({
       where: { id: pedidoId },
       data: { status: 'finalizado' },

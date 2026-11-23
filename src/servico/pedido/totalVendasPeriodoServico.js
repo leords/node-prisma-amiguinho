@@ -13,6 +13,9 @@ class TotalVendasPeriodoServico {
           },
           where: {
             vendedor: vendedor,
+            status: {
+              notIn: ['cancelado', 'orcamento'],
+            },
             data: {
               gte: dataInicio,
               lte: dataFim,
@@ -23,6 +26,9 @@ class TotalVendasPeriodoServico {
         const quantidadePedidos = await prismaCliente.pedidoBalcao.count({
           where: {
             vendedor: vendedor,
+            status: {
+              notIn: ['cancelado', 'orcamento'],
+            },
             data: {
               gte: dataInicio,
               lte: dataFim,

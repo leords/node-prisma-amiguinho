@@ -12,7 +12,10 @@ export const RelatorioBalcaoSTP = async (inicio, fim, produtoId) => {
                     data: {
                         gte: inicio,
                         lte: fim
-                    }
+                    },
+                    status: {
+                        notIn: ['cancelado', 'orcamento'],
+                    },
                     }
                 },
 

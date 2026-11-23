@@ -34,78 +34,37 @@ class AdicionarPedidosCargaServico {
       )
     }
 
-    const carga = await prismaCliente.carga.findUnique({
-      where: { id: idCarga },
-      include: {
-        pedidos: {
-          include: {
-            itens: {
-              include: {
-                produto: true,
-              },
-            },
-          },
-        },
-      },
-    })
-
-    if (!carga) {
-      throw new AppError(
-        ERRO_MSG_CARGA.NAO_ENCONTRADO,
-        HTTP_STATUS_CODES.NOT_FOUND,
-        'CARGA_NOT_FOUND'
-      )
-    }
-
-    const statusCarga = String(carga.status || '').toLowerCase()
-    if (statusCarga !== 'pendente') {
-      throw new AppError(
-        ERRO_MSG_CARGA.CARGA_NAO_PODE_RECEBER_PEDIDOS,
-        HTTP_STATUS_CODES.BAD_REQUEST,
-        'CARGA_NAO_PENDENTE'
-      )
-    }
-
-    // Busca os novos pedidos a serem adicionados
-    const novosPedidos = await prismaCliente.pedidoExterno.findMany({
-      where: {
-        id: { in: idsFormatados },
-      },
-      include: {
-        itens: {
-          include: {
-            produto: true,
-          },
-        },
-      },
-    })
-
-    if (novosPedidos.length !== idsFormatados.length) {
-      throw new AppError(
-        ERRO_MSG_CARGA.PEDIDO_NAO_ENCONTRADO,
-        HTTP_STATUS_CODES.BAD_REQUEST,
-        'PEDIDO_NAO_ENCONTRADO'
-      )
-    }
-
-    // Valida se algum pedido já está alocado em outra carga
-    const pedidosEmOutraCarga = novosPedidos.filter(
-      (p) => p.cargaId !== null && p.cargaId !== idCarga
-    )
-    if (pedidosEmOutraCarga.length > 0) {
-      const idsConflito = pedidosEmOutraCarga.map((p) => p.id).join(', ')
-      throw new AppError(
-        `${ERRO_MSG_CARGA.PEDIDO_JA_EM_CARGA} (IDs: ${idsConflito})`,
-        HTTP_STATUS_CODES.BAD_REQUEST,
-        'PEDIDO_JA_EM_CARGA'
-      )
-    }
-
     const resultado = await prismaCliente.$transaction(async (prisma) => {
-      // 1. Vincula os novos pedidos à carga e marca como 'carregado'
-      await prisma.pedidoExterno.updateMany({
+      // 1. Lock pessimista na Carga (FOR UPDATE)
+      const [cargaLock] = await prisma.$queryRaw`
+        SELECT id, status 
+        FROM cargas
+        WHERE id = ${idCarga}
+        FOR UPDATE
+      `
+
+      if (!cargaLock) {
+        throw new AppError(
+          ERRO_MSG_CARGA.NAO_ENCONTRADO,
+          HTTP_STATUS_CODES.NOT_FOUND,
+          'CARGA_NOT_FOUND'
+        )
+      }
+
+      const statusCarga = String(cargaLock.status || '').toLowerCase()
+      if (statusCarga !== 'pendente') {
+        throw new AppError(
+          ERRO_MSG_CARGA.CARGA_NAO_PODE_RECEBER_PEDIDOS,
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'CARGA_NAO_PENDENTE'
+        )
+      }
+
+      // 2. Vincula os novos pedidos à carga garantindo atomicamente que nenhum já foi alocado em outra carga
+      const pedidosAtualizados = await prisma.pedidoExterno.updateMany({
         where: {
           id: { in: idsFormatados },
+          cargaId: null, // Condição atômica anti-race condition
         },
         data: {
           cargaId: idCarga,
@@ -113,7 +72,15 @@ class AdicionarPedidosCargaServico {
         },
       })
 
-      // 2. Busca todos os pedidos da carga consolidados para recalcular peso e quantidade
+      if (pedidosAtualizados.count !== idsFormatados.length) {
+        throw new AppError(
+          'Um ou mais pedidos já foram alocados em outra carga ou não estão disponíveis',
+          HTTP_STATUS_CODES.CONFLICT,
+          'PEDIDO_JA_EM_CARGA'
+        )
+      }
+
+      // 3. Busca todos os pedidos da carga consolidados para recalcular peso e quantidade
       const todosPedidos = await prisma.pedidoExterno.findMany({
         where: {
           cargaId: idCarga,
@@ -135,7 +102,7 @@ class AdicionarPedidosCargaServico {
         }
       }
 
-      // 3. Atualiza a carga
+      // 4. Atualiza a carga com peso e quantidade consolidados
       const cargaAtualizada = await prisma.carga.update({
         where: { id: idCarga },
         data: {

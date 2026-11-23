@@ -12,6 +12,9 @@ class LerProdutosControlador {
     const nome = req.query.nome ? req.query.nome : undefined
     const fornecedor = req.query.fornecedor ? req.query.fornecedor : undefined
     const segmento = req.query.segmento ? req.query.segmento : undefined
+    const status = req.query.status ? String(req.query.status).trim() : undefined
+    const incluirInativos =
+      req.query.incluirInativos === 'true' || req.query.incluirInativos === true
 
     try {
       if (id && isNaN(id)) {
@@ -48,6 +51,8 @@ class LerProdutosControlador {
         nome: nome,
         fornecedor: fornecedor,
         segmento: segmento,
+        status: status,
+        incluirInativos: incluirInativos,
       }
 
       const servico = new LerProdutosservico()

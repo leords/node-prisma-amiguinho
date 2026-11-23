@@ -5,41 +5,36 @@ import { estornoEstoqueServico } from '../estoque/estornoEstoqueServico.js'
 
 class CancelarPedidoServico {
   async executar(uuid, setor) {
-
     try {
-
-       // SETOR DELIVERY
+      // SETOR EXTERNO
       if (setor === 'externo') {
         await prismaCliente.$transaction(async (tx) => {
-
-          const validarPedido = await tx.pedidoExterno.findUnique({
-            where: {
-              uuid: uuid,
-            }
-          })
+          // Lock pessimista para impedir cancelamento concorrente duplo
+          const [validarPedido] = await tx.$queryRaw`
+            SELECT id, status FROM "PedidoExterno"
+            WHERE uuid = ${uuid}
+            FOR UPDATE
+          `
 
           if (!validarPedido) {
             throw new AppError(
-              "Pedido não encontrado",
+              'Pedido não encontrado',
               HTTP_STATUS_CODES.NOT_FOUND,
-              "PEDIDO_NOT_FOUND"
+              'PEDIDO_NOT_FOUND'
             )
           }
+
           if (validarPedido.status === 'cancelado') {
             throw new AppError(
-              "Este pedido já está cancelado",
-              HTTP_STATUS_CODES.NOT_FOUND,
-              "PEDIDO_NOT_FOUND"
+              'Este pedido já está cancelado',
+              HTTP_STATUS_CODES.BAD_REQUEST,
+              'PEDIDO_JA_CANCELADO'
             )
           }
 
           await tx.pedidoExterno.update({
-            where: {
-              uuid: uuid,
-            },
-            data: {
-              status: 'cancelado',
-            },
+            where: { uuid: uuid },
+            data: { status: 'cancelado' },
           })
 
           const servico = new estornoEstoqueServico()
@@ -54,35 +49,32 @@ class CancelarPedidoServico {
       // SETOR DELIVERY
       else if (setor === 'delivery') {
         await prismaCliente.$transaction(async (tx) => {
-
-          const validarPedido = await tx.pedidoDelivery.findUnique({
-            where: {
-              uuid: uuid,
-            }
-          })
+          // Lock pessimista para impedir cancelamento concorrente duplo
+          const [validarPedido] = await tx.$queryRaw`
+            SELECT id, status FROM "PedidoDelivery"
+            WHERE uuid = ${uuid}
+            FOR UPDATE
+          `
 
           if (!validarPedido) {
             throw new AppError(
-              "Pedido não encontrado",
+              'Pedido não encontrado',
               HTTP_STATUS_CODES.NOT_FOUND,
-              "PEDIDO_NOT_FOUND"
+              'PEDIDO_NOT_FOUND'
             )
           }
+
           if (validarPedido.status === 'cancelado') {
             throw new AppError(
-              "Este pedido já está cancelado",
-              HTTP_STATUS_CODES.NOT_FOUND,
-              "PEDIDO_NOT_FOUND"
+              'Este pedido já está cancelado',
+              HTTP_STATUS_CODES.BAD_REQUEST,
+              'PEDIDO_JA_CANCELADO'
             )
           }
 
           await tx.pedidoDelivery.update({
-            where: {
-              uuid: uuid,
-            },
-            data: {
-              status: 'cancelado',
-            },
+            where: { uuid: uuid },
+            data: { status: 'cancelado' },
           })
 
           const servico = new estornoEstoqueServico()
@@ -97,35 +89,32 @@ class CancelarPedidoServico {
       // SETOR BALCAO
       else if (setor === 'balcao') {
         await prismaCliente.$transaction(async (tx) => {
-
-          const validarPedido = await tx.pedidoBalcao.findUnique({
-            where: {
-              uuid: uuid,
-            }
-          })
+          // Lock pessimista para impedir cancelamento concorrente duplo
+          const [validarPedido] = await tx.$queryRaw`
+            SELECT id, status FROM "PedidoBalcao"
+            WHERE uuid = ${uuid}
+            FOR UPDATE
+          `
 
           if (!validarPedido) {
             throw new AppError(
-              "Pedido não encontrado",
+              'Pedido não encontrado',
               HTTP_STATUS_CODES.NOT_FOUND,
-              "PEDIDO_NOT_FOUND"
+              'PEDIDO_NOT_FOUND'
             )
           }
+
           if (validarPedido.status === 'cancelado') {
             throw new AppError(
-              "Este pedido já está cancelado",
-              HTTP_STATUS_CODES.NOT_FOUND,
-              "PEDIDO_NOT_FOUND"
+              'Este pedido já está cancelado',
+              HTTP_STATUS_CODES.BAD_REQUEST,
+              'PEDIDO_JA_CANCELADO'
             )
           }
 
           await tx.pedidoBalcao.update({
-            where: {
-              uuid: uuid,
-            },
-            data: {
-              status: 'cancelado',
-            },
+            where: { uuid: uuid },
+            data: { status: 'cancelado' },
           })
 
           const servico = new estornoEstoqueServico()
@@ -137,7 +126,11 @@ class CancelarPedidoServico {
         }
       }
 
-      throw new Error('Setor inválido')
+      throw new AppError(
+        'Setor inválido',
+        HTTP_STATUS_CODES.BAD_REQUEST,
+        'SETOR_INVALIDO'
+      )
     } catch (error) {
       console.log(error)
       throw error

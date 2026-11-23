@@ -10,6 +10,9 @@ class LinhaTemporalServico {
         const pedidos = await prismaCliente.pedidoBalcao.findMany({
           where: {
             vendedor: vendedor || undefined,
+            status: {
+              notIn: ['cancelado', 'orcamento'],
+            },
             data: {
               gte: new Date(inicio),
               lte: new Date(fim),

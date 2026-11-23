@@ -12,7 +12,7 @@ class BuscarFechamentoBalcaoDiaServico {
           },
           vendedor,
           status: {
-            not: "cancelado",
+            notIn: ["cancelado", "orcamento"],
           },
         },
         _sum: {
@@ -28,7 +28,7 @@ class BuscarFechamentoBalcaoDiaServico {
           pedido: {
             vendedor: vendedor || undefined,
             status: {
-              not: "cancelado",
+              notIn: ["cancelado", "orcamento"],
             },
             data: {
               gte: inicio,
@@ -37,7 +37,15 @@ class BuscarFechamentoBalcaoDiaServico {
           },
           formaPagamento: {
             nome: {
-              notIn: ["A VISTA", "CARTÃO", "PIX", "CHEQUE", "DINHEIRO"],
+              notIn: [
+                "A VISTA",
+                "CARTÃO",
+                "PIX",
+                "CHEQUE",
+                "DINHEIRO",
+                "ORÇAMENTO",
+                "ORCAMENTO",
+              ],
             },
           },
         },
@@ -53,7 +61,7 @@ class BuscarFechamentoBalcaoDiaServico {
           pedido: {
             vendedor: vendedor || undefined,
             status: {
-              not: "cancelado",
+              notIn: ["cancelado", "orcamento"],
             },
             data: {
               gte: inicio,

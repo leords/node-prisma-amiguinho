@@ -10,6 +10,9 @@ class TotalPorFormaPagamentoServico {
         const total = await prismaCliente.pedidoBalcao.aggregate({
           where: {
             vendedor: vendedor || undefined,
+            status: {
+              notIn: ['cancelado', 'orcamento'],
+            },
             data: {
               gte: inicio,
               lte: fim,
@@ -29,7 +32,7 @@ class TotalPorFormaPagamentoServico {
             },
             formaPagamento: {
               nome: {
-                notIn: ['A VISTA', 'CARTÃO', 'PIX', 'CHEQUE', 'DINHEIRO'],
+                notIn: ['A VISTA', 'CARTÃO', 'PIX', 'CHEQUE', 'DINHEIRO', 'ORÇAMENTO'],
               },
             },
           },

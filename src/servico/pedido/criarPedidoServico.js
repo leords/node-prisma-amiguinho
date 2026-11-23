@@ -20,7 +20,7 @@ class CriarPedidoServico {
         // Força uma conexão com o banco antes do transaction.
         await prismaCliente.$queryRaw`SELECT 1`
 
-        await prismaCliente.$transaction(
+        return await prismaCliente.$transaction(
           async (prisma) => {
             const pedido = await prisma.pedidoDelivery.create({
               data: {
@@ -60,7 +60,7 @@ class CriarPedidoServico {
         // Força uma conexão com o banco antes do transaction.
         await prismaCliente.$queryRaw`SELECT 1`
 
-        await prismaCliente.$transaction(
+        return await prismaCliente.$transaction(
           async (prisma) => {
             const pedido = await prisma.pedidoExterno.create({
               data: {
@@ -90,19 +90,33 @@ class CriarPedidoServico {
               },
             })
 
-            //const estoqueServico = new SaidaEstoqueServico()
-            // está sendo passado o transaction(prisma) por parametro.
-            //return await estoqueServico.executar(pedido.id, setor, prisma)
+            const estoqueServico = new SaidaEstoqueServico()
+            await estoqueServico.executar(pedido.id, setor, prisma)
+
+            return pedido;
           },
           {
             timeout: 20000,
           }
         )
       } else if (setor === 'balcao') {
+        const ehOrcamento =
+          dados.status === 'orcamento' ||
+          dados.pagamentos?.some(
+            (p) =>
+              Number(p.idFormaPagamentoParcial) === 24 ||
+              String(p.nomeFormaPagamentoParcial || '')
+                .toUpperCase()
+                .includes('ORÇAMENTO') ||
+              String(p.nomeFormaPagamentoParcial || '')
+                .toUpperCase()
+                .includes('ORCAMENTO')
+          )
+
         // Força uma conexão com o banco antes do transaction.
         await prismaCliente.$queryRaw`SELECT 1`
 
-        await prismaCliente.$transaction(
+        return await prismaCliente.$transaction(
           async (prisma) => {
             const pedido = await prisma.pedidoBalcao.create({
               data: {
@@ -111,6 +125,7 @@ class CriarPedidoServico {
                 nomeUsuario: dados.nomeUsuario,
                 usuarioId: Number(dados.usuarioId),
                 total,
+                status: ehOrcamento ? 'orcamento' : (dados.status || 'carregado'),
 
                 itens: {
                   createMany: {
@@ -136,7 +151,13 @@ class CriarPedidoServico {
             if (dados.pagamentos?.length >= 1) {
               // Aqui valida se as duas formas de pagamentos somadas são o mesmo que o total do pedido
               const totalPagamentos = dados.pagamentos.reduce(
-                (acc, pagamento) => acc + Number(pagamento.valor),
+                (acc, pagamento) =>
+                  acc +
+                  Number(
+                    pagamento.valorParcialFormaPagamento ??
+                      pagamento.valor ??
+                      0
+                  ),
                 0
               )
               if (Math.abs(totalPagamentos - total) > 0.01) {
@@ -149,9 +170,18 @@ class CriarPedidoServico {
                 data: dados.pagamentos.map((pagamento) => ({
                   pedidoId: pedido.id,
                   formaPagamentoId: Number(pagamento.idFormaPagamentoParcial),
-                  valor: Number(pagamento.valorParcialFormaPagamento),
+                  valor: Number(
+                    pagamento.valorParcialFormaPagamento ??
+                      pagamento.valor ??
+                      0
+                  ),
                 })),
               })
+            }
+
+            if (ehOrcamento) {
+              // Orçamento não dá saída de estoque!
+              return pedido
             }
 
             const estoqueServico = new SaidaEstoqueServico()

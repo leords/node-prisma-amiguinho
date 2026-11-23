@@ -28,6 +28,7 @@ model Usuario {
   localizacao        Localizacao[]
   cargasCriadas      Carga[]          @relation("UsuarioCargas")
   pagamentos         Pagamento[]      @relation("UsuarioPagamentos")
+  boletosBaixados    PagamentoBoleto[] @relation("UsuarioBaixaBoleto")
 
   @@map("usuarios")
 }
@@ -46,6 +47,7 @@ model Produto {
   quantidade          Float                @default(0.0)
   precoUndVenda       Decimal              @default(0.0)
   estoque             Float                @default(0)
+  status              String               @default("ativo")
   itemEstoque         Estoque[]            @relation("ItemEstoque")
   itemNotaEstoque     ItemOrdemCompra[]    @relation("ItemOrdemCompra")
   itensPedidoBalcao   ItemPedidoBalcao[]   @relation("ItemPedidoBalcaoProduto")
@@ -56,19 +58,23 @@ model Produto {
 }
 
 model ClienteDelivery {
-  id         Int              @id
-  nome       String
-  telefone   String?
-  endereco   String?
-  numero     Int?
-  bairro     String?
-  cidade     String?
-  referencia String?
-  pedidos    PedidoDelivery[]
+  id          Int              @id @default(autoincrement())
+  nome        String
+  telefone    String?
+  endereco    String?
+  numero      Int?
+  bairro      String?
+  cidade      String?
+  referencia  String?
+  complemento String?
+  latitude    Float?
+  longitude   Float?
+  status      String           @default("ativo")
+  pedidos     PedidoDelivery[]
 }
 
 model ClienteExterno {
-  id          Int             @id
+  id          Int             @id @default(autoincrement())
   nome        String
   cnpj        String
   cidade      String?
@@ -77,6 +83,9 @@ model ClienteExterno {
   vendedor    String?
   atendimento String?
   frequencia  String?
+  latitude    Float?
+  longitude   Float?
+  status      String          @default("ativo")
   pedidos     PedidoExterno[]
   localizacao Localizacao[]
   pendencias  Pendencia[]
@@ -104,6 +113,7 @@ model PedidoDelivery {
   latitudeEntrega  Float?
   longitudeEntrega Float?
   precisaoGps      Float?
+  boletos          PagamentoBoleto[]
 }
 
 model PedidoExterno {
@@ -124,6 +134,14 @@ model PedidoExterno {
   cargaId          Int?
   carga            Carga?              @relation(fields: [cargaId], references: [id])
   pendencias       Pendencia[]
+  boletos          PagamentoBoleto[]
+
+  // Controle de entrega
+  dataCarregada    DateTime?
+  dataEntrega      DateTime?
+  latitudeEntrega  Float?
+  longitudeEntrega Float?
+  precisaoGps      Float?
 }
 
 model PedidoBalcao {
@@ -437,4 +455,28 @@ model Pagamento {
   formaPagamento   FormaPagamento? @relation(fields: [formaPagamentoId], references: [id])
 
   @@map("pagamentos")
+}
+
+model PagamentoBoleto {
+  id               Int       @id @default(autoincrement())
+  valor            Float
+  dataPagamento    DateTime?
+  status           String    @default("pendente") // "pendente", "pago", "cancelado"
+  observacao       String?
+
+  // Vínculos com pedidos
+  pedidoExternoId  Int?
+  pedidoExterno    PedidoExterno?  @relation(fields: [pedidoExternoId], references: [id])
+
+  pedidoDeliveryId Int?
+  pedidoDelivery   PedidoDelivery? @relation(fields: [pedidoDeliveryId], references: [id])
+
+  // Auditoria
+  usuarioBaixaId   Int?
+  usuarioBaixa     Usuario?        @relation("UsuarioBaixaBoleto", fields: [usuarioBaixaId], references: [id])
+
+  criadoEm         DateTime  @default(now())
+  atualizadoEm     DateTime  @updatedAt
+
+  @@map("pagamentos_boletos")
 }

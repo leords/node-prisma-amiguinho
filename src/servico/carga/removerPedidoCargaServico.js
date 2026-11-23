@@ -18,59 +18,64 @@ class RemoverPedidoCargaServico {
       )
     }
 
-    const carga = await prismaCliente.carga.findUnique({
-      where: { id: idCarga },
-      include: {
-        pedidos: {
-          include: {
-            itens: {
-              include: {
-                produto: true,
-              },
-            },
-          },
-        },
-      },
-    })
-
-    if (!carga) {
-      throw new AppError(
-        ERRO_MSG_CARGA.NAO_ENCONTRADO,
-        HTTP_STATUS_CODES.NOT_FOUND,
-        'CARGA_NOT_FOUND'
-      )
-    }
-
-    const statusCarga = String(carga.status || '').toLowerCase()
-    if (statusCarga !== 'pendente') {
-      throw new AppError(
-        ERRO_MSG_CARGA.CARGA_JA_EM_ROTA_OU_FINALIZADA,
-        HTTP_STATUS_CODES.BAD_REQUEST,
-        'CARGA_NAO_PENDENTE'
-      )
-    }
-
-    const pedido = carga.pedidos.find((p) => p.id === idPedido)
-    if (!pedido) {
-      throw new AppError(
-        ERRO_MSG_CARGA.PEDIDO_NAO_PERTENCE_CARGA,
-        HTTP_STATUS_CODES.BAD_REQUEST,
-        'PEDIDO_NAO_PERTENCE_CARGA'
-      )
-    }
-
     const resultado = await prismaCliente.$transaction(async (prisma) => {
-      // 1. Desvincula o pedido da carga e volta o status para 'pendente'
-      await prisma.pedidoExterno.update({
-        where: { id: idPedido },
+      // 1. Lock pessimista na Carga (FOR UPDATE)
+      const [cargaLock] = await prisma.$queryRaw`
+        SELECT id, status 
+        FROM cargas
+        WHERE id = ${idCarga}
+        FOR UPDATE
+      `
+
+      if (!cargaLock) {
+        throw new AppError(
+          ERRO_MSG_CARGA.NAO_ENCONTRADO,
+          HTTP_STATUS_CODES.NOT_FOUND,
+          'CARGA_NOT_FOUND'
+        )
+      }
+
+      const statusCarga = String(cargaLock.status || '').toLowerCase()
+      if (statusCarga !== 'pendente') {
+        throw new AppError(
+          ERRO_MSG_CARGA.CARGA_JA_EM_ROTA_OU_FINALIZADA,
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'CARGA_NAO_PENDENTE'
+        )
+      }
+
+      // 2. Desvincula o pedido da carga condicionalmente (garante atomicidade)
+      const updateResult = await prisma.pedidoExterno.updateMany({
+        where: {
+          id: idPedido,
+          cargaId: idCarga,
+        },
         data: {
           cargaId: null,
           status: 'pendente',
         },
       })
 
-      // 2. Recalcula o peso e a quantidade de pedidos restantes
-      const pedidosRestantes = carga.pedidos.filter((p) => p.id !== idPedido)
+      if (updateResult.count === 0) {
+        throw new AppError(
+          ERRO_MSG_CARGA.PEDIDO_NAO_PERTENCE_CARGA,
+          HTTP_STATUS_CODES.BAD_REQUEST,
+          'PEDIDO_NAO_PERTENCE_CARGA'
+        )
+      }
+
+      // 3. Recalcula peso e quantidade dos pedidos restantes consultando o banco de forma consistente (evita Lost Update)
+      const pedidosRestantes = await prisma.pedidoExterno.findMany({
+        where: { cargaId: idCarga },
+        include: {
+          itens: {
+            include: {
+              produto: true,
+            },
+          },
+        },
+      })
+
       let novoPesoTotal = 0
       for (const ped of pedidosRestantes) {
         for (const item of ped.itens) {
@@ -79,7 +84,7 @@ class RemoverPedidoCargaServico {
         }
       }
 
-      // 3. Atualiza a carga com o novo peso e quantidade
+      // 4. Atualiza a carga com o novo peso e quantidade consolidados
       const cargaAtualizada = await prisma.carga.update({
         where: { id: idCarga },
         data: {
