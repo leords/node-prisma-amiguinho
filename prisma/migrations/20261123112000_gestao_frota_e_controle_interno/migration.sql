@@ -1,4 +1,4 @@
-﻿-- CreateEnum
+-- CreateEnum
 CREATE TYPE "TipoVeiculo" AS ENUM ('CARRO', 'MOTO', 'CAMINHAO', 'OUTRO');
 
 -- CreateEnum
