@@ -285,3 +285,43 @@ export const SUCESSO_MSG_BOLETO = {
   CANCELADO: 'Boleto cancelado com sucesso',
 }
 
+
+
+// ======================================================
+// GESTÃO DE FROTA E CONTROLE INTERNO
+// ======================================================
+
+export const ERRO_MSG_FROTA = {
+  VEICULO_NAO_ENCONTRADO: 'Veículo não encontrado',
+  MOTORISTA_NAO_ENCONTRADO: 'Motorista não encontrado',
+  EMPRESA_NAO_ENCONTRADA: 'Empresa mecânica não encontrada',
+  KM_FINAL_MENOR: 'KM final não pode ser menor que o KM inicial',
+  SEM_ROTAS_ANTERIORES: 'Veículo não possui rotas anteriores cadastradas',
+  CAMPO_OBRIGATORIO: 'Favor preencher todos os campos obrigatórios',
+  TIPO_ID: 'ID deve ser do tipo número',
+  PRECO_COMBUSTIVEL_ALTO: 'Aumento significativo detectado no preço do combustível',
+  MANUTENCAO_PROGRAMADA_NAO_ENCONTRADA: 'Manutenção programada não encontrada',
+  VENCIMENTO_NAO_ENCONTRADO: 'Registro de vencimento não encontrado',
+  COMODATO_NAO_ENCONTRADO: 'Comodato não encontrado',
+  EQUIPAMENTO_NAO_ENCONTRADO: 'Equipamento de comodato não encontrado',
+  SALDO_INSUFICIENTE_DEVOLUCAO: 'Quantidade devolvida excede o saldo em comodato',
+  COMODATO_JA_FECHADO: 'Este comodato já se encontra fechado',
+  CLIENTE_NAO_ENCONTRADO: 'Cliente externo não encontrado',
+  ALERTA_NAO_ENCONTRADO: 'Alerta não encontrado',
+}
+
+export const SUCESSO_MSG_FROTA = {
+  QUILOMETRAGEM_REGISTRADA: 'Quilometragem registrada com sucesso',
+  ABASTECIMENTO_REGISTRADO: 'Abastecimento registrado com sucesso',
+  MANUTENCAO_REGISTRADA: 'Manutenção registrada com sucesso',
+  MANUTENCAO_PROGRAMADA_CRIADA: 'Manutenção preventiva programada com sucesso',
+  MANUTENCAO_REALIZADA: 'Manutenção realizada e registrada com sucesso',
+  EMPRESA_CRIADA: 'Empresa de manutenção cadastrada com sucesso',
+  CUSTO_INTERNO_REGISTRADO: 'Custo interno registrado com sucesso',
+  VENCIMENTO_REGISTRADO: 'Vencimento registrado com sucesso',
+  EQUIPAMENTO_CRIADO: 'Equipamento de comodato cadastrado com sucesso',
+  COMODATO_CRIADO: 'Contrato de comodato criado com sucesso',
+  MOVIMENTO_COMODATO_REGISTRADO: 'Movimentação de comodato registrada com sucesso',
+  COMODATO_FECHADO: 'Comodato finalizado com sucesso',
+  ALERTA_RESOLVIDO: 'Alerta resolvido com sucesso',
+}

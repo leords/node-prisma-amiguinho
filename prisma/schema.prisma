@@ -29,6 +29,8 @@ model Usuario {
   cargasCriadas      Carga[]          @relation("UsuarioCargas")
   pagamentos         Pagamento[]      @relation("UsuarioPagamentos")
   boletosBaixados    PagamentoBoleto[] @relation("UsuarioBaixaBoleto")
+  auditorias         Auditoria[]
+  custosInternos     CustoInterno[]
 
   @@map("usuarios")
 }
@@ -89,6 +91,7 @@ model ClienteExterno {
   pedidos     PedidoExterno[]
   localizacao Localizacao[]
   pendencias  Pendencia[]
+  comodatos   Comodato[]
 }
 
 model PedidoDelivery {
@@ -336,6 +339,8 @@ enum NivelAcesso {
   EXTERNO // VENDAS DO APP EXTERNO
   USUARIO // USUARIO COM LIMITAÇÕES
   ENTREGADOR // ENTRAGADOR DELIVERY
+  GERENTE // GESTAO E SUPERVISAO
+  VISUALIZADOR // APENAS LEITURA
 }
 
 enum TipoMovimentacaoEstoque {
@@ -371,26 +376,51 @@ model Localizacao {
 }
 
 model Motorista {
-  id       Int     @id @default(autoincrement())
-  nome     String
-  cpf      String  @unique
-  telefone String?
-  status   Boolean @default(true)
-  cargas   Carga[]
+  id                  Int               @id @default(autoincrement())
+  nome                String
+  cpf                 String            @unique
+  telefone            String?
+  status              Boolean           @default(true)
+  cargo               CargoFuncionario  @default(MOTORISTA)
+  observacoes         String?
+  criadoEm            DateTime          @default(now())
+  atualizadoEm        DateTime          @default(now()) @updatedAt
+  cargas              Carga[]
+
+  veiculosResponsavel Veiculo[]         @relation("MotoristaResponsavelVeiculo")
+  quilometragens      Quilometragem[]
+  manutencoes         Manutencao[]
+  abastecimentos      Abastecimento[]
 
   @@map("motoristas")
 }
 
 model Veiculo {
-  id         Int     @id @default(autoincrement())
-  nome       String
-  modelo     String
-  marca      String
-  placa      String  @unique
-  pesoMaximo Float   @default(0)
-  status     Boolean @default(true)
-  emRota     Boolean @default(false)
-  cargas     Carga[]
+  id                     Int                    @id @default(autoincrement())
+  nome                   String
+  modelo                 String
+  marca                  String
+  placa                  String                 @unique
+  pesoMaximo             Float                  @default(0)
+  status                 Boolean                @default(true)
+  emRota                 Boolean                @default(false)
+  tipo                   TipoVeiculo?           @default(CAMINHAO)
+  ano                    Int?
+  combustivel            TipoCombustivel?       @default(DIESEL)
+  kmAtual                Decimal                @default(0) @db.Decimal(10, 2)
+  situacao               StatusVeiculo          @default(ATIVO)
+  motoristaResponsavelId Int?
+  motoristaResponsavel   Motorista?             @relation("MotoristaResponsavelVeiculo", fields: [motoristaResponsavelId], references: [id])
+  observacoes            String?
+  criadoEm               DateTime               @default(now())
+  atualizadoEm           DateTime               @default(now()) @updatedAt
+  cargas                 Carga[]
+
+  quilometragens         Quilometragem[]
+  manutencoes            Manutencao[]
+  manutencoesProgramadas ManutencaoProgramada[]
+  abastecimentos         Abastecimento[]
+  vencimentos            Vencimento[]
 
   @@map("veiculos")
 }
@@ -479,4 +509,290 @@ model PagamentoBoleto {
   atualizadoEm     DateTime  @updatedAt
 
   @@map("pagamentos_boletos")
+}
+
+// ------------------------------------------------------
+// ENUMS: GESTÃO DE FROTA E CONTROLE INTERNO
+// ------------------------------------------------------
+
+enum TipoVeiculo {
+  CARRO
+  MOTO
+  CAMINHAO
+  OUTRO
+}
+
+enum StatusVeiculo {
+  ATIVO
+  MANUTENCAO
+  INATIVO
+  VENDIDO
+}
+
+enum TipoCombustivel {
+  GASOLINA
+  ETANOL
+  DIESEL
+  GNV
+  FLEX
+}
+
+enum CargoFuncionario {
+  MOTORISTA
+  VENDEDOR
+  OUTRO
+}
+
+enum StatusManutencaoProgramada {
+  PENDENTE
+  PROXIMA
+  VENCIDA
+  REALIZADA
+}
+
+enum CategoriaCustoInterno {
+  LIMPEZA
+  MANUTENCAO
+  BONIFICACAO
+  SORTEIO
+  AJUDA_DE_CUSTO
+  DOACAO
+  CAMPANHAS_DE_VENDA
+  ALIMENTACAO
+  MATERIAIS_DE_SERVICO
+  OUTROS
+}
+
+enum TipoVencimento {
+  PRODUTO
+  DOCUMENTO
+  CONTRATO
+  SEGURO
+  LICENCA
+  CERTIFICADO
+  DOCUMENTO_VEICULO
+}
+
+enum StatusComodato {
+  ABERTO
+  FECHADO
+}
+
+enum TipoMovimentoComodato {
+  ENTRADA
+  DEVOLUCAO
+}
+
+enum TipoAlerta {
+  MANUTENCAO_VENCIDA
+  MANUTENCAO_PROXIMA
+  VENCIMENTO_VENCIDO
+  VENCIMENTO_PROXIMO
+  VEICULO_SEM_KM
+  AUMENTO_COMBUSTIVEL
+  COMODATO_ANTIGO
+}
+
+enum SeveridadeAlerta {
+  BAIXA
+  MEDIA
+  ALTA
+}
+
+enum StatusAlerta {
+  PENDENTE
+  RESOLVIDO
+  IGNORADO
+}
+
+// ------------------------------------------------------
+// MODELOS: GESTÃO DE FROTA E CONTROLE INTERNO
+// ------------------------------------------------------
+
+model Auditoria {
+  id            Int      @id @default(autoincrement())
+  usuarioId     Int
+  usuario       Usuario  @relation(fields: [usuarioId], references: [id])
+  acao          String   // CREATE, UPDATE, DELETE, FECHAR, REALIZAR
+  entidade      String   // Nome do model afetado (ex: "Veiculo", "Comodato")
+  registroId    Int
+  valorAnterior Json?
+  valorNovo     Json?
+  criadoEm      DateTime @default(now())
+
+  @@map("auditorias")
+}
+
+model Quilometragem {
+  id          Int       @id @default(autoincrement())
+  data        DateTime
+  motoristaId Int
+  motorista   Motorista @relation(fields: [motoristaId], references: [id])
+  veiculoId   Int
+  veiculo     Veiculo   @relation(fields: [veiculoId], references: [id])
+  rota        String
+  kmInicial   Decimal   @db.Decimal(10, 2)
+  kmFinal     Decimal   @db.Decimal(10, 2)
+  kmPrevisto  Decimal?  @db.Decimal(10, 2)
+  observacao  String?
+  criadoEm    DateTime  @default(now())
+
+  @@map("quilometragens")
+}
+
+model Abastecimento {
+  id          Int             @id @default(autoincrement())
+  veiculoId   Int
+  veiculo     Veiculo         @relation(fields: [veiculoId], references: [id])
+  motoristaId Int?
+  motorista   Motorista?      @relation(fields: [motoristaId], references: [id])
+  data        DateTime
+  combustivel TipoCombustivel
+  litros      Decimal         @db.Decimal(10, 3)
+  valorTotal  Decimal         @db.Decimal(10, 2)
+  precoLitro  Decimal         @db.Decimal(10, 3)
+  km          Decimal?        @db.Decimal(10, 2)
+  posto       String?
+  observacao  String?
+  criadoEm    DateTime        @default(now())
+
+  @@map("abastecimentos")
+}
+
+model EmpresaManutencao {
+  id          Int          @id @default(autoincrement())
+  nome        String
+  telefone    String?
+  responsavel String?
+  endereco    String?
+  cnpj        String?
+  observacoes String?
+  status      Boolean      @default(true)
+
+  manutencoes Manutencao[]
+
+  @@map("empresas_manutencao")
+}
+
+model Manutencao {
+  id                     Int                   @id @default(autoincrement())
+  veiculoId              Int
+  veiculo                Veiculo               @relation(fields: [veiculoId], references: [id])
+  motoristaId            Int?
+  motorista              Motorista?            @relation(fields: [motoristaId], references: [id])
+  empresaId              Int?
+  empresa                EmpresaManutencao?    @relation(fields: [empresaId], references: [id])
+  manutencaoProgramadaId Int?
+  manutencaoProgramada   ManutencaoProgramada? @relation(fields: [manutencaoProgramadaId], references: [id])
+  data                   DateTime
+  km                     Decimal               @db.Decimal(10, 2)
+  descricao              String
+  motivo                 String?
+  valor                  Decimal               @db.Decimal(10, 2)
+  observacao             String?
+  criadoEm               DateTime              @default(now())
+
+  @@map("manutencoes")
+}
+
+model ManutencaoProgramada {
+  id            Int                        @id @default(autoincrement())
+  veiculoId     Int
+  veiculo       Veiculo                    @relation(fields: [veiculoId], references: [id])
+  nome          String
+  intervaloKm   Int?
+  intervaloDias Int?
+  ultimaKm      Decimal?                   @db.Decimal(10, 2)
+  ultimaData    DateTime?
+  status        StatusManutencaoProgramada @default(PENDENTE)
+  ativo         Boolean                    @default(true)
+  criadoEm      DateTime                   @default(now())
+  atualizadoEm  DateTime                   @default(now()) @updatedAt
+
+  manutencoes   Manutencao[]
+
+  @@map("manutencoes_programadas")
+}
+
+model CustoInterno {
+  id         Int                   @id @default(autoincrement())
+  data       DateTime
+  categoria  CategoriaCustoInterno
+  valor      Decimal               @db.Decimal(10, 2)
+  descricao  String
+  usuarioId  Int
+  usuario    Usuario               @relation(fields: [usuarioId], references: [id])
+  observacao String?
+  criadoEm   DateTime              @default(now())
+
+  @@map("custos_internos")
+}
+
+model Vencimento {
+  id             Int            @id @default(autoincrement())
+  nome           String
+  tipo           TipoVencimento
+  dataVencimento DateTime
+  descricao      String?
+  responsavel    String?
+  veiculoId      Int?
+  veiculo        Veiculo?       @relation(fields: [veiculoId], references: [id])
+  ativo          Boolean        @default(true)
+  criadoEm       DateTime       @default(now())
+
+  @@map("vencimentos")
+}
+
+model EquipamentoComodato {
+  id              Int                 @id @default(autoincrement())
+  nome            String
+  valorReferencia Decimal?            @db.Decimal(10, 2)
+  ativo           Boolean             @default(true)
+
+  movimentos      ComodatoMovimento[]
+
+  @@map("equipamentos_comodato")
+}
+
+model Comodato {
+  id          Int            @id @default(autoincrement())
+  clienteId   Int
+  cliente     ClienteExterno @relation(fields: [clienteId], references: [id])
+  responsavel String?
+  status      StatusComodato @default(ABERTO)
+  criadoEm    DateTime       @default(now())
+  fechadoEm   DateTime?
+
+  movimentos  ComodatoMovimento[]
+
+  @@map("comodatos")
+}
+
+model ComodatoMovimento {
+  id            Int                   @id @default(autoincrement())
+  comodatoId    Int
+  comodato      Comodato              @relation(fields: [comodatoId], references: [id])
+  equipamentoId Int
+  equipamento   EquipamentoComodato   @relation(fields: [equipamentoId], references: [id])
+  tipo          TipoMovimentoComodato
+  quantidade    Int
+  data          DateTime
+  observacao    String?
+  criadoEm      DateTime              @default(now())
+
+  @@map("comodatos_movimentos")
+}
+
+model Alerta {
+  id          Int              @id @default(autoincrement())
+  tipo        TipoAlerta
+  severidade  SeveridadeAlerta
+  mensagem    String
+  entidade    String?
+  registroId  Int?
+  status      StatusAlerta     @default(PENDENTE)
+  criadoEm    DateTime         @default(now())
+  resolvidoEm DateTime?
+
+  @@map("alertas")
 }
