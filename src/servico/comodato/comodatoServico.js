@@ -239,7 +239,7 @@ class ComodatoServico {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { criadoEm: 'desc' },
     })
 
     return comodatos.map((comodato) => this.#calcularSaldos(comodato))

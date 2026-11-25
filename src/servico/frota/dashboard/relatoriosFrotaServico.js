@@ -215,7 +215,7 @@ class RelatoriosFrotaServico {
       Categoria: c.categoria,
       Descricao: c.descricao,
       Valor: Number(c.valor),
-      'Usuario Responsavel': c.usuario.nome,
+      'Usuario Responsavel': c.usuario?.nome || 'N/I',
     }))
   }
 
@@ -226,7 +226,7 @@ class RelatoriosFrotaServico {
         cliente: true,
         movimentos: { include: { equipamento: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { criadoEm: 'desc' },
     })
 
     return comodatos.map((c) => {

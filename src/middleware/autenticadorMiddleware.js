@@ -5,32 +5,35 @@ import {
 } from '../config/httpStatusCodes.js'
 
 function autenticadorMiddleware(req, res, next) {
-  // ← ADICIONE OS PARÂMETROS
   const autCabecalho = req.headers.authorization
 
   if (!autCabecalho) {
-    return res
-      .status(HTTP_STATUS_CODES.UNAUTHORIZED)
-      .json({ message: ERRO_MSG_AUTENTICADOR.TOKEN_AUSENTE })
+    return res.status(HTTP_STATUS_CODES.UNAUTHORIZED).json({
+      sucesso: false,
+      erro: {
+        mensagem: ERRO_MSG_AUTENTICADOR.TOKEN_AUSENTE,
+        codigo: 'TOKEN_AUSENTE',
+      },
+      message: ERRO_MSG_AUTENTICADOR.TOKEN_AUSENTE,
+    })
   }
 
-  // Removendo a palavra "Bearer " do cabeçalho
-  const token = autCabecalho.replace('Bearer ', '')
+  // Remove o prefixo "Bearer " de forma insensível a maiúsculas/minúsculas e espaços extras
+  const token = autCabecalho.replace(/^Bearer\s+/i, '').trim()
 
-  // Tenta verificar (validar e decodificar) o token usando a chave secreta que está em .env
   try {
     const decodificado = jwt.verify(token, process.env.JWT_SECRETA)
-    req.user = decodificado // ← Aqui injeta o usuário no req
-
-    // Se for válido, chama o next e a requisição continua.
+    req.user = decodificado // { id, usuario, nivelAcesso }
     next()
   } catch (error) {
-    console.error('Erro na verificação do token:', error)
-
-    // Se o token for inválido, expirado ou mal formado, retorna erro 401
-    return res
-      .status(HTTP_STATUS_CODES.UNAUTHORIZED) //401
-      .json({ message: ERRO_MSG_AUTENTICADOR.TOKEN_INVALIDO }) // Token inválido
+    return res.status(HTTP_STATUS_CODES.UNAUTHORIZED).json({
+      sucesso: false,
+      erro: {
+        mensagem: ERRO_MSG_AUTENTICADOR.TOKEN_INVALIDO,
+        codigo: 'TOKEN_INVALIDO',
+      },
+      message: ERRO_MSG_AUTENTICADOR.TOKEN_INVALIDO,
+    })
   }
 }
 

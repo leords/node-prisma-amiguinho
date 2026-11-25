@@ -25,7 +25,7 @@ class AlertaServico {
       where,
       orderBy: [
         { severidade: 'desc' },
-        { createdAt: 'desc' },
+        { criadoEm: 'desc' },
       ],
     })
   }

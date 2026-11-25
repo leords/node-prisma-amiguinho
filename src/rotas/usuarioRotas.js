@@ -19,7 +19,7 @@ rotas.post(
   new RefreshTokenControlador().tratar
 )
 rotas.post(
-  'logout',
+  '/logout',
   new LogoutUsuarioControlador().tratar
 )
 
