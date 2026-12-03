@@ -176,6 +176,11 @@ class CriarPedidoControlador {
         const dados = {
           cliente,
           vendedor,
+          uuid:
+            typeof req.body.dados?.uuid === 'string' &&
+            req.body.dados.uuid.trim()
+              ? req.body.dados.uuid.trim()
+              : undefined,
           nomeUsuario,
           usuarioId: Number(usuarioId),
           itens: itensValidados,
@@ -221,6 +226,11 @@ class CriarPedidoControlador {
       // Envio para o serviço de delivery e externo.
       const dados = {
         cliente: clienteId,
+        uuid:
+          typeof req.body.dados?.uuid === 'string' &&
+          req.body.dados.uuid.trim()
+            ? req.body.dados.uuid.trim()
+            : undefined,
         formaPagamentoId: formaPagamentoIdFormatado,
         vendedor,
         usuarioId: usuarioIdFormatado,

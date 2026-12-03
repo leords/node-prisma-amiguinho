@@ -153,6 +153,8 @@ export const ERRO_MSG_PEDIDOS = {
   JA_CANCELADO: 'Este pedido já está cancelado',
   JA_ENTREGUE: 'Este pedido já está marcado como entregue',
   DATA_OBRIGATORIA: 'Data inicial e data final são obrigatórias para o relatório',
+  PEDIDO_DUPLICADO:
+    'Pedido idêntico já registrado recentemente. Aguarde alguns segundos antes de enviar novamente.',
 }
 export const SUCESSO_MSG_PEDIDOS = {
   CRIADO: 'Pedido criado com sucesso',
