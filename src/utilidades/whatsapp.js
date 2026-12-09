@@ -2,22 +2,25 @@
 
 /**
  * Envia uma mensagem de texto via Evolution API / Evolution Go.
+ * Desativado por padrão; só executa quando EVOLUTION_ATIVO=true e URL configurada.
  * @param {string} numero - ex: "5511999999999" ou "5511999999999@s.whatsapp.net"
  * @param {string} mensagem - Texto da mensagem
  */
 export async function enviarWhatsApp(numero, mensagem) {
+  if (process.env.EVOLUTION_ATIVO !== 'true') {
+    return
+  }
+
   const evolutionUrl =
-    process.env.EVOLUTION_API_URL ||
-    process.env.EVOLUTION_URL ||
-    'http://localhost:4001'
+    process.env.EVOLUTION_API_URL || process.env.EVOLUTION_URL
 
   const evolutionKey =
-    process.env.EVOLUTION_API_KEY ||
-    process.env.EVOLUTION_KEY ||
-    'd2f6c5ae-7d06-4b78-86d3-5407479f3fd3'
+    process.env.EVOLUTION_API_KEY || process.env.EVOLUTION_KEY
 
-  const evolutionInstancia =
-    process.env.EVOLUTION_INSTANCIA || 'd2f6c5ae-7d06-4b78-86d3-5407479f3fd3'
+  if (!evolutionUrl || !evolutionKey) {
+    console.warn('[WHATSAPP] EVOLUTION_API_URL ou EVOLUTION_API_KEY não configurada.')
+    return
+  }
 
   // Remove caracteres não numéricos caso venha com formatação ou sufixo @s.whatsapp.net
   const numeroLimpo = String(numero || '').replace(/\D/g, '')

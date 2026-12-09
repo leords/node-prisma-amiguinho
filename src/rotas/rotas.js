@@ -52,7 +52,9 @@ rotas.use(deliveryRotas)
 rotas.use(dashboardRotas)
 rotas.use(localizacaoRotas)
 rotas.use(movimentacaopagamentosEletronicosRotas)
-rotas.use(whatsappRotas)
+if (process.env.EVOLUTION_ATIVO === 'true') {
+  rotas.use(whatsappRotas)
+}
 rotas.use(motoristaRotas)
 rotas.use(veiculoRotas)
 rotas.use(cargaRotas)

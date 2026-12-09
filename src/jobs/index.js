@@ -29,18 +29,26 @@ export function iniciarJobs() {
     timezoneSP
   )
 
-  // 3. Sugestão para vendedores — segunda a sábado às 07:30
-  cron.schedule(
-    '30 7 * * 1-6',
-    async () => {
-      console.log('[CRON] Disparando sugestão para vendedores (07:30)...')
-      await executarSugestaoVendedor()
-    },
-    timezoneSP
-  )
+  const evolutionAtivo = process.env.EVOLUTION_ATIVO === 'true'
+
+  // 3. Sugestão para vendedores — segunda a sábado às 07:30 (somente se Evolution estiver ativo)
+  if (evolutionAtivo) {
+    cron.schedule(
+      '30 7 * * 1-6',
+      async () => {
+        console.log('[CRON] Disparando sugestão para vendedores (07:30)...')
+        await executarSugestaoVendedor()
+      },
+      timezoneSP
+    )
+  }
 
   console.log('[JOBS] Agendamentos ativos:')
   console.log('  → Resumo diário (IA):    18:00 todos os dias')
   console.log('  → Alerta positivação (IA): 19:00 todos os dias')
-  console.log('  → Roteiro vendedores (IA): 07:30 (Seg a Sáb)')
+  if (evolutionAtivo) {
+    console.log('  → Roteiro vendedores (IA): 07:30 (Seg a Sáb)')
+  } else {
+    console.log('  → WhatsApp / Evolution:  DESATIVADO (EVOLUTION_ATIVO !== true)')
+  }
 }
