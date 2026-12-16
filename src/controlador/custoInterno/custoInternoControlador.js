@@ -30,7 +30,7 @@ class CustoInternoControlador {
 
   async listar(req, res, next) {
     try {
-      const { categoria, usuarioId, dataInicio, dataFim } = req.query
+      const { categoria, usuarioId, dataInicio, dataFim, status } = req.query
 
       const servico = new CustoInternoServico()
       const resultado = await servico.listar({
@@ -38,9 +38,31 @@ class CustoInternoControlador {
         usuarioId,
         dataInicio,
         dataFim,
+        status,
       })
 
       return res.status(HTTP_STATUS_CODES.OK).json({ resultado })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  async cancelar(req, res, next) {
+    try {
+      const { id } = req.params
+      const { motivo, motivoCancelamento } = req.body || {}
+
+      const servico = new CustoInternoServico()
+      const resultado = await servico.cancelar({
+        id,
+        motivo: motivo ?? motivoCancelamento,
+        usuarioId: req.user?.id,
+      })
+
+      return res.status(HTTP_STATUS_CODES.OK).json({
+        mensagem: SUCESSO_MSG_FROTA.CUSTO_INTERNO_CANCELADO,
+        resultado,
+      })
     } catch (error) {
       next(error)
     }

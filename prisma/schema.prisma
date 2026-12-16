@@ -605,6 +605,11 @@ enum StatusAlerta {
   IGNORADO
 }
 
+enum StatusCustoInterno {
+  ATIVO
+  CANCELADO
+}
+
 // ------------------------------------------------------
 // MODELOS: GESTÃO DE FROTA E CONTROLE INTERNO
 // ------------------------------------------------------
@@ -715,15 +720,18 @@ model ManutencaoProgramada {
 }
 
 model CustoInterno {
-  id         Int                   @id @default(autoincrement())
-  data       DateTime
-  categoria  CategoriaCustoInterno
-  valor      Decimal               @db.Decimal(10, 2)
-  descricao  String
-  usuarioId  Int
-  usuario    Usuario               @relation(fields: [usuarioId], references: [id])
-  observacao String?
-  criadoEm   DateTime              @default(now())
+  id                 Int                   @id @default(autoincrement())
+  data               DateTime
+  categoria          CategoriaCustoInterno
+  valor              Decimal               @db.Decimal(10, 2)
+  descricao          String
+  usuarioId          Int
+  usuario            Usuario               @relation(fields: [usuarioId], references: [id])
+  observacao         String?
+  status             StatusCustoInterno    @default(ATIVO)
+  canceladoEm        DateTime?
+  motivoCancelamento String?
+  criadoEm           DateTime              @default(now())
 
   @@map("custos_internos")
 }

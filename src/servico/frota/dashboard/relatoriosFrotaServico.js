@@ -202,7 +202,10 @@ class RelatoriosFrotaServico {
   }
 
   async #relatorioCustosInternos(whereData) {
-    const filtro = Object.keys(whereData).length ? { data: whereData } : {}
+    const filtro = {
+      status: 'ATIVO',
+      ...(Object.keys(whereData).length ? { data: whereData } : {}),
+    }
 
     const custos = await prismaCliente.custoInterno.findMany({
       where: filtro,

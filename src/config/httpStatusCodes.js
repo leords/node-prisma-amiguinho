@@ -310,6 +310,9 @@ export const ERRO_MSG_FROTA = {
   COMODATO_JA_FECHADO: 'Este comodato já se encontra fechado',
   CLIENTE_NAO_ENCONTRADO: 'Cliente externo não encontrado',
   ALERTA_NAO_ENCONTRADO: 'Alerta não encontrado',
+  CUSTO_INTERNO_NAO_ENCONTRADO: 'Custo interno não encontrado',
+  CUSTO_INTERNO_JA_CANCELADO: 'Este custo interno já está cancelado',
+  STATUS_CUSTO_INVALIDO: 'Status inválido. Use ATIVO, CANCELADO ou TODOS',
 }
 
 export const SUCESSO_MSG_FROTA = {
@@ -326,4 +329,5 @@ export const SUCESSO_MSG_FROTA = {
   MOVIMENTO_COMODATO_REGISTRADO: 'Movimentação de comodato registrada com sucesso',
   COMODATO_FECHADO: 'Comodato finalizado com sucesso',
   ALERTA_RESOLVIDO: 'Alerta resolvido com sucesso',
+  CUSTO_INTERNO_CANCELADO: 'Custo interno cancelado com sucesso',
 }

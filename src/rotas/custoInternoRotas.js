@@ -14,5 +14,10 @@ rotas.get(
   autenticadorMiddleware,
   new CustoInternoControlador().listar
 )
+rotas.patch(
+  '/custos-internos/:id/cancelar',
+  autenticadorMiddleware,
+  new CustoInternoControlador().cancelar
+)
 
 export { rotas as custoInternoRotas }
