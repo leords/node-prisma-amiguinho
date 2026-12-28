@@ -51,6 +51,9 @@ class TotalVendasPeriodoServico {
           },
           where: {
             vendedor: vendedor,
+            status: {
+              not: 'cancelado',
+            },
             data: {
               gte: dataInicio,
               lte: dataFim,
@@ -60,8 +63,11 @@ class TotalVendasPeriodoServico {
 
         const quantidadePedidos = await prismaCliente.pedidoDelivery.count({
           where: {
+            vendedor: vendedor,
+            status: {
+              not: 'cancelado',
+            },
             data: {
-              vendedor: vendedor,
               gte: dataInicio,
               lte: dataFim,
             },
@@ -83,6 +89,9 @@ class TotalVendasPeriodoServico {
           },
           where: {
             vendedor: vendedor,
+            status: {
+              notIn: ['cancelado', 'devolvido'],
+            },
             data: {
               gte: dataInicio,
               lte: dataFim,
@@ -93,6 +102,9 @@ class TotalVendasPeriodoServico {
         const quantidadePedidos = await prismaCliente.pedidoExterno.count({
           where: {
             vendedor: vendedor,
+            status: {
+              notIn: ['cancelado', 'devolvido'],
+            },
             data: {
               gte: dataInicio,
               lte: dataFim,
