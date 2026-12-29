@@ -65,6 +65,17 @@ class StatusPedidoServico {
     const statusFormatado = String(pedido.status || '').toLowerCase()
     const cargaId = pedido.cargaId !== undefined ? pedido.cargaId : null
 
+    // Balcão e Delivery liberados para edição em qualquer status
+    if (setorNormalizado === 'balcao' || setorNormalizado === 'delivery') {
+      return {
+        uuid: pedido.uuid,
+        status: pedido.status,
+        cargaId,
+        podeEditar: true,
+        motivoBloqueio: null,
+      }
+    }
+
     let podeEditar = true
     let motivoBloqueio = null
 
