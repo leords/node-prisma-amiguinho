@@ -43,19 +43,6 @@ class EditarPedidoDelivery {
           )
         }
 
-        const statusPedido = String(pedidoLock.status || '').toLowerCase()
-        if (
-          statusPedido === 'cancelado' ||
-          statusPedido === 'entregue' ||
-          statusPedido === 'finalizado'
-        ) {
-          throw new AppError(
-            `Não é possível editar um pedido delivery com status ${statusPedido}`,
-            HTTP_STATUS_CODES.BAD_REQUEST,
-            'PEDIDO_STATUS_INVALIDO'
-          )
-        }
-
         // 2. Se houver novos itens informados, recalcula e atualiza
         if (dados && dados.length > 0) {
           const itensFormatados = dados.map((item) => {
