@@ -83,9 +83,6 @@ class StatusPedidoServico {
     } else if (statusFormatado === 'finalizado') {
       podeEditar = false
       motivoBloqueio = 'O pedido já foi finalizado.'
-    } else if (statusFormatado === 'entregue') {
-      podeEditar = false
-      motivoBloqueio = 'O pedido já foi entregue.'
     }
 
     return {
