@@ -6,9 +6,9 @@ class EditarPedidoBalcaoControlador {
   async tratar(req, res, next) {
     try {
       const { uuid } = req.params
-      const { pagamentos, dados } = req.body
+      const { pagamentos, dados } = req.body || {}
 
-      if (uuid && typeof uuid !== 'string') {
+      if (!uuid || typeof uuid !== 'string') {
         throw new AppError(
           'UUID é obrigatório',
           HTTP_STATUS_CODES.BAD_REQUEST,
@@ -16,26 +16,28 @@ class EditarPedidoBalcaoControlador {
         )
       }
 
-      if (pagamentos && typeof pagamentos.length === 0) {
+      if (pagamentos !== undefined && !Array.isArray(pagamentos)) {
         throw new AppError(
-          'formas Pagamentos deve ser um array',
+          'pagamentos deve ser um array',
           HTTP_STATUS_CODES.BAD_REQUEST,
           'DADOS_NOT_FOUND'
         )
       }
-      if (dados && typeof dados.length === 0) {
+
+      if (dados !== undefined && !Array.isArray(dados)) {
         throw new AppError(
-          'Dados deve ser array',
+          'dados deve ser um array',
           HTTP_STATUS_CODES.BAD_REQUEST,
           'DADOS_NOT_FOUND'
         )
       }
 
       const servico = new EditarPedidoBalcao()
-      await servico.executar(uuid, pagamentos, dados)
+      const resultado = await servico.executar(uuid, pagamentos, dados)
       return res.status(HTTP_STATUS_CODES.OK).json({
         sucesso: true,
         mensagem: 'Pedido editado com sucesso',
+        resultado,
       })
     } catch (error) {
       console.log(error)
